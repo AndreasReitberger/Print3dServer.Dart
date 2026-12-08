@@ -131,10 +131,10 @@ final class Thumbnail {
   /// Creates a thumbnail reference.
   const new({required this.width, required this.height, this.path, this.bytes});
 
-  /// Width in pixels.
+  /// Width in pixels, 0 if the server does not report it.
   final int width;
 
-  /// Height in pixels.
+  /// Height in pixels, 0 if the server does not report it.
   final int height;
 
   /// Path or URI to fetch the image, relative to the server, if not inline.

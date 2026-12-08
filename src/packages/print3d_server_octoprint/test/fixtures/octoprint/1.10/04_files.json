@@ -1,0 +1,30 @@
+{
+  "request": {"method": "GET", "path": "/api/files", "query": {"recursive": "true"}},
+  "response": {
+    "status": 200,
+    "body": {
+      "files": [
+        {
+          "name": "benchy.gcode", "display": "benchy.gcode", "path": "benchy.gcode", "type": "machinecode", "typePath": ["machinecode", "gcode"],
+          "origin": "local", "size": 2210442, "date": 1793610720,
+          "refs": {"resource": "http://printer.local/api/files/local/benchy.gcode", "download": "http://printer.local/downloads/files/local/benchy.gcode"},
+          "gcodeAnalysis": {"estimatedPrintTime": 5732.4, "filament": {"tool0": {"length": 5120.3, "volume": 12.31}}}
+        },
+        {
+          "name": "parts", "display": "parts", "path": "parts", "type": "folder", "typePath": ["folder"], "origin": "local",
+          "children": [
+            {
+              "name": "bracket.gcode", "display": "bracket.gcode", "path": "parts/bracket.gcode", "type": "machinecode", "typePath": ["machinecode", "gcode"],
+              "origin": "local", "size": 482113, "date": 1796061840,
+              "refs": {"resource": "http://printer.local/api/files/local/parts/bracket.gcode", "download": "http://printer.local/downloads/files/local/parts/bracket.gcode"},
+              "thumbnail": "plugin/prusaslicerthumbnails/thumbnail/parts/bracket.png?20261130180400",
+              "gcodeAnalysis": {"estimatedPrintTime": 5421.0, "filament": {"tool0": {"length": 6231.5, "volume": 14.98}}}
+            }
+          ]
+        }
+      ],
+      "free": 21474836480,
+      "total": 31138512896
+    }
+  }
+}

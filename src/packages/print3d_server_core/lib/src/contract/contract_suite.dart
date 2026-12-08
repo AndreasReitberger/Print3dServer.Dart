@@ -240,8 +240,8 @@ void _fixtureTests({
       expect(length, greaterThan(0));
     }
     for (final thumbnail in metadata.thumbnails) {
-      expect(thumbnail.width, greaterThan(0));
-      expect(thumbnail.height, greaterThan(0));
+      expect(thumbnail.width, isNonNegative);
+      expect(thumbnail.height, isNonNegative);
       expect(thumbnail.path != null || thumbnail.bytes != null, isTrue);
     }
   });

@@ -1,0 +1,18 @@
+{
+  "request": {"method": "GET", "path": "/api/printer"},
+  "response": {
+    "status": 200,
+    "body": {
+      "sd": {"ready": false},
+      "state": {
+        "error": "",
+        "text": "Printing",
+        "flags": {"cancelling": false, "closedOrError": false, "error": false, "finishing": false, "operational": true, "paused": false, "pausing": false, "printing": true, "ready": false, "resuming": false, "sdReady": false}
+      },
+      "temperature": {
+        "bed": {"actual": 59.8, "offset": 0, "target": 60.0},
+        "tool0": {"actual": 214.6, "offset": 0, "target": 215.0}
+      }
+    }
+  }
+}

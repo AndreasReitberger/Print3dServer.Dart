@@ -1,0 +1,17 @@
+{
+  "request": {"method": "GET", "path": "/api/files/local/parts/bracket.gcode"},
+  "response": {
+    "status": 200,
+    "body": {
+      "name": "bracket.gcode", "display": "bracket.gcode", "path": "parts/bracket.gcode", "type": "machinecode", "typePath": ["machinecode", "gcode"],
+      "origin": "local", "size": 482113, "date": 1796061840,
+      "thumbnail": "plugin/prusaslicerthumbnails/thumbnail/parts/bracket.png?20261130180400",
+      "gcodeAnalysis": {
+        "estimatedPrintTime": 5421.0,
+        "filament": {"tool0": {"length": 6231.5, "volume": 14.98}},
+        "dimensions": {"depth": 40.0, "height": 22.4, "width": 80.0}
+      },
+      "prints": {"failure": 0, "success": 2, "last": {"date": 1796067660, "printTime": 5480.2, "success": true}}
+    }
+  }
+}

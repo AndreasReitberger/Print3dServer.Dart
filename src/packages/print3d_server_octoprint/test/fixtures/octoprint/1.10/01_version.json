@@ -1,0 +1,4 @@
+{
+  "request": {"method": "GET", "path": "/api/version"},
+  "response": {"status": 200, "body": {"api": "0.1", "server": "1.10.3", "text": "OctoPrint 1.10.3"}}
+}
