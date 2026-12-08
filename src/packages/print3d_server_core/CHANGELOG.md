@@ -1,3 +1,8 @@
+## 0.0.4
+
+- `Thumbnail.width`/`height` may be 0 when the server does not report the
+  size (OctoPrint); the contract suite accepts that.
+
 ## 0.0.3
 
 - Contract test suite `package:print3d_server_core/contract.dart`:

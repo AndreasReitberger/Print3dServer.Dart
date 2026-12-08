@@ -1,3 +1,15 @@
+## 0.0.2
+
+- `OctoPrintClient` (OctoPrint 1.10+): API key in `X-Api-Key`, connection
+  test (`/api/version`, `/api/currentuser`), one printer with state from
+  `/api/printer` (offline while disconnected), recursive file list,
+  `gcodeAnalysis` metadata (print time, filament per tool, height),
+  thumbnails of the PrusaSlicer Thumbnails plugin, download, status with
+  progress and temperatures (`/api/printer`, `/api/job`).
+- `OctoPrintAppKeys`: probe, request and poll the Application Keys flow.
+- Job history and live status are not offered yet (`unsupported`).
+- Runs the contract suite against OctoPrint 1.10 fixtures.
+
 ## 0.0.1
 
 - Package structure.

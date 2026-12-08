@@ -1,0 +1,16 @@
+{
+  "request": {"method": "GET", "path": "/api/job"},
+  "response": {
+    "status": 200,
+    "body": {
+      "job": {
+        "file": {"name": "bracket.gcode", "path": "parts/bracket.gcode", "display": "bracket.gcode", "origin": "local", "size": 482113, "date": 1796061840},
+        "estimatedPrintTime": 5421.0,
+        "filament": {"tool0": {"length": 6231.5, "volume": 14.98}},
+        "user": "maker"
+      },
+      "progress": {"completion": 42.37, "filepos": 204271, "printTime": 2297, "printTimeLeft": 3124, "printTimeLeftOrigin": "analysis"},
+      "state": "Printing"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "request": {"method": "GET", "path": "/api/currentuser"},
+  "response": {"status": 200, "body": {"name": "maker", "groups": ["admins", "users"], "permissions": ["ADMIN", "STATUS", "FILES_LIST", "FILES_DOWNLOAD"]}}
+}
