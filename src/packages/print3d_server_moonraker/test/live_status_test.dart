@@ -1,0 +1,185 @@
+import 'dart:async';
+
+import 'package:ar_rest_api_client/testing.dart';
+import 'package:async/async.dart';
+import 'package:http/testing.dart';
+import 'package:print3d_server_core/contract.dart';
+import 'package:print3d_server_core/print3d_server_core.dart';
+import 'package:print3d_server_moonraker/print3d_server_moonraker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final connection = ServerConnection(
+    id: 'voron',
+    type: PrintServerType.moonraker,
+    name: 'Voron 2.4',
+    baseUri: Uri.parse('https://printer.local/moonraker/'),
+  );
+  final noHttp = MockClient(
+    (request) async => fail('unexpected request ${request.url}'),
+  );
+
+  late FakeWebSocketServer server;
+
+  setUp(() => server = FakeWebSocketServer());
+
+  MoonrakerClient client([
+    PrintServerCredentials credentials = PrintServerCredentials.none,
+    ServerConnection? on,
+  ]) => MoonrakerClient(
+    on ?? connection,
+    credentials,
+    httpClient: noHttp,
+    webSocketConnector: server.connect,
+  );
+
+  Map<String, Object?> subscribeResult(Map<String, Object?> status) => {
+    'jsonrpc': '2.0',
+    'result': {'eventtime': 1.0, 'status': status},
+    'id': 2,
+  };
+
+  Map<String, Object?> update(Map<String, Object?> changes) => {
+    'jsonrpc': '2.0',
+    'method': 'notify_status_update',
+    'params': [changes, 2.0],
+  };
+
+  test('offers liveStatus', () {
+    expect(client().capabilities, contains(PrintServerCapability.liveStatus));
+  });
+
+  test('connects lazily and closes the socket on cancel', () async {
+    final moonraker = client();
+    final stream = moonraker.watch();
+    await pumpEventQueue();
+    expect(server.connections, isEmpty);
+
+    final statuses = StreamQueue(stream);
+    final socket = await _connect(server, statuses);
+    expect(socket.uri.toString(), 'wss://printer.local/moonraker/websocket');
+    final [identify, subscribe] = socket.sentJson;
+    expect(identify, containsPair('method', 'server.connection.identify'));
+    expect(subscribe, containsPair('method', 'printer.objects.subscribe'));
+
+    socket.push(
+      subscribeResult({
+        'print_stats': {
+          'state': 'printing',
+          'filename': 'benchy.gcode',
+          'print_duration': 600.0,
+        },
+        'display_status': {'progress': 0.25},
+        'extruder': {'temperature': 215.2, 'target': 215.0},
+        'heater_bed': {'temperature': 60.1, 'target': 60.0},
+      }),
+    );
+    final first = await statuses.next;
+    expect(first.state, PrinterState.printing);
+    expect(first.fileName, 'benchy.gcode');
+    expect(first.progress, 0.25);
+    expect(first.remaining, const Duration(minutes: 30));
+    expect(first.temperatures.map((t) => t.sensor), ['extruder', 'heater_bed']);
+
+    socket.push(
+      update({
+        'display_status': {'progress': 0.5},
+        'extruder': {'temperature': 216.0},
+      }),
+    );
+    final second = await statuses.next;
+    expect(second.progress, 0.5);
+    expect(second.fileName, 'benchy.gcode', reason: 'unchanged fields stay');
+    expect(second.temperatures.first.actual, 216.0);
+    expect(second.temperatures.first.target, 215.0);
+
+    await statuses.cancel(immediate: true);
+    expect(socket.isClosed, isTrue);
+    await moonraker.close();
+  });
+
+  test('reports offline and resubscribes when Klipper restarts', () async {
+    final statuses = StreamQueue(client().watch());
+    final socket = await _connect(server, statuses);
+    socket.push({
+      'jsonrpc': '2.0',
+      'error': {'code': 503, 'message': 'Klippy Host not connected'},
+      'id': 2,
+    });
+    expect((await statuses.next).state, PrinterState.offline);
+
+    socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_ready'});
+    await pumpEventQueue();
+    expect(socket.sentJson.last, containsPair('id', 2));
+    socket.push(
+      subscribeResult({
+        'print_stats': {'state': 'standby'},
+      }),
+    );
+    expect((await statuses.next).state, PrinterState.idle);
+
+    socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_disconnected'});
+    expect((await statuses.next).state, PrinterState.offline);
+    await statuses.cancel(immediate: true);
+  });
+
+  test('identifies with the API key', () async {
+    final moonraker = client(
+      const PrintServerCredentials(apiKey: 'fake-api-key'),
+      ServerConnection(
+        id: 'voron',
+        type: PrintServerType.moonraker,
+        name: 'Voron 2.4',
+        baseUri: Uri.parse('http://printer.local'),
+        authKind: PrintServerAuthKind.apiKey,
+      ),
+    );
+    final statuses = StreamQueue(moonraker.watch());
+    final socket = await _connect(server, statuses);
+    expect(socket.uri.scheme, 'ws');
+    expect(socket.headers['x-api-key'], 'fake-api-key');
+    final identify = socket.sentJson.first! as Map<String, dynamic>;
+    expect(
+      (identify['params'] as Map<String, dynamic>)['api_key'],
+      'fake-api-key',
+    );
+    await statuses.cancel(immediate: true);
+  });
+
+  test('reports an unreachable server as PrintServerException', () async {
+    server.refuseNext = 1;
+    await expectLater(
+      client().watch(),
+      emitsInOrder([
+        emitsError(isPrintServerException(PrintServerErrorKind.unreachable)),
+        emitsDone,
+      ]),
+    );
+  });
+
+  test('reports invalid JSON as badResponse and keeps listening', () async {
+    final statuses = StreamQueue(client().watch());
+    final socket = await _connect(server, statuses);
+    socket.push('not json');
+    await expectLater(statuses.next, throwsA(isA<PrintServerException>()));
+    socket.push(
+      subscribeResult({
+        'print_stats': {'state': 'standby'},
+      }),
+    );
+    expect((await statuses.next).state, PrinterState.idle);
+    await statuses.cancel(immediate: true);
+  });
+}
+
+/// Starts listening to [statuses] and waits for the socket.
+Future<FakeWebSocketConnection> _connect(
+  FakeWebSocketServer server,
+  StreamQueue<Object?> statuses,
+) async {
+  final connected = server.onConnection.first;
+  unawaited(statuses.peek.then((_) {}, onError: (_) {}));
+  final socket = await connected;
+  await pumpEventQueue();
+  return socket;
+}

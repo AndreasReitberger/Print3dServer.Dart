@@ -158,6 +158,20 @@ abstract final class MoonrakerParsing {
     _ => PrinterState.unknown,
   };
 
+  /// Merges a `status` object (from a query, a subscription or
+  /// `notify_status_update`) into [state]; only changed fields are sent.
+  static void mergeStatus(
+    Map<String, Map<String, dynamic>> state,
+    Object? changes,
+  ) {
+    if (changes is! Map<String, dynamic>) return;
+    for (final MapEntry(:key, :value) in changes.entries) {
+      if (value is Map<String, dynamic>) {
+        (state[key] ??= {}).addAll(value);
+      }
+    }
+  }
+
   /// Status from `/printer/objects/query` (`status` object).
   static PrinterStatus status(Map<String, dynamic> status) {
     final stats = status['print_stats'] as Map<String, dynamic>? ?? const {};

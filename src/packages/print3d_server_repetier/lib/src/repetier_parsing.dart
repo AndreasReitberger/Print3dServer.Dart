@@ -90,6 +90,30 @@ abstract final class RepetierParsing {
     );
   }
 
+  /// Events after which `watch` asks for the printer list again.
+  static const jobEvents = {
+    'jobStarted',
+    'jobFinished',
+    'jobKilled',
+    'jobDeactivated',
+    'printerListChanged',
+    'printerStateChanged',
+  };
+
+  /// Whether a WebSocket event list (`callback_id` -1) holds one of the
+  /// [jobEvents] for [slug] (or for all printers).
+  static bool hasJobEvent(Object? data, String? slug) {
+    if (data is! List) return false;
+    return data.whereType<Map<String, dynamic>>().any(
+      (e) =>
+          jobEvents.contains(e['event']) &&
+          (e['printer'] == null ||
+              e['printer'] == '' ||
+              slug == null ||
+              e['printer'] == slug),
+    );
+  }
+
   /// Status from the `listPrinter` entry and the `stateList` entry of one
   /// printer (`null` if the printer has no state).
   static PrinterStatus status(

@@ -51,6 +51,10 @@ for p in packages/*/; do (cd "$p" && dart test); done
 2. Implement `PrintServerClient` from `print3d_server_core`.
 3. Record anonymised fixtures and run the contract test suite (see below).
 
+### Live status
+
+`watch()` streams `PrinterStatus` over the server's WebSocket (OctoPrint push API, Moonraker JSON-RPC, Repetier-Server socket). The socket is opened when the stream is listened to and closed when the subscription is cancelled; reconnects come from `RestWebSocket`. Connectors take a `webSocketConnector` so tests can use `FakeWebSocketServer` from `package:ar_rest_api_client/testing.dart`.
+
 ### Contract tests and fixtures
 
 Every connector runs the shared suite from `package:print3d_server_core/contract.dart` against recorded responses of real servers:

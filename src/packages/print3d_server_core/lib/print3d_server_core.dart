@@ -7,6 +7,7 @@ library;
 export 'src/connection.dart';
 export 'src/enums.dart';
 export 'src/exceptions.dart';
+export 'src/live_status.dart';
 export 'src/models.dart';
 export 'src/package_info.dart';
 export 'src/print_server_client.dart';
