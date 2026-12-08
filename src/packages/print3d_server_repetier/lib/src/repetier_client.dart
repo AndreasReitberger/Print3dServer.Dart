@@ -25,7 +25,11 @@ final class RepetierClient implements PrintServerClient {
     http.Client? httpClient,
     Duration timeout = const Duration(seconds: 15),
     RetryPolicy? retry,
-  }) : _rest = RestApiClient(
+    RestWebSocketConnector? webSocketConnector,
+    this.liveStatusInterval = const Duration(seconds: 3),
+  }) : _connector = webSocketConnector,
+       _apiKey = credentials.apiKey,
+       _rest = RestApiClient(
          baseUri: connection.baseUri,
          httpClient: httpClient,
          timeout: timeout,
@@ -37,10 +41,16 @@ final class RepetierClient implements PrintServerClient {
        );
 
   final RestApiClient _rest;
+  final RestWebSocketConnector? _connector;
+  final String? _apiKey;
   var _closed = false;
 
   @override
   final ServerConnection connection;
+
+  /// How often `watch` asks for progress and temperatures (Repetier-Server
+  /// pushes events, but not the print progress).
+  final Duration liveStatusInterval;
 
   @override
   PrintServerType get type => PrintServerType.repetier;
@@ -51,6 +61,7 @@ final class RepetierClient implements PrintServerClient {
     PrintServerCapability.fileMetadata,
     PrintServerCapability.thumbnails,
     PrintServerCapability.status,
+    PrintServerCapability.liveStatus,
     PrintServerCapability.multiplePrinters,
   };
 
@@ -150,10 +161,75 @@ final class RepetierClient implements PrintServerClient {
     return RepetierParsing.status(printer, state);
   });
 
+  /// Live status over the WebSocket (`/socket/`).
+  ///
+  /// Asks for `listPrinter` every [liveStatusInterval] (which also keeps
+  /// the connection alive) and right after job events, then for the
+  /// `stateList` of the printer while it is online. Without [printerId]
+  /// the first printer is watched. The socket is open only while the
+  /// stream is listened to.
+  ///
+  /// Browsers cannot send headers on a WebSocket handshake, so the API key
+  /// goes into the `apikey` query parameter here.
   @override
-  Stream<PrinterStatus> watch({String? printerId}) => Stream.error(
-    const PrintServerException.unsupported(PrintServerCapability.liveStatus),
-  );
+  Stream<PrinterStatus> watch({String? printerId}) {
+    var slug = printerId;
+    Map<String, dynamic>? printer;
+    Map<String, Object?> request(String action, [String target = '']) => {
+      'action': action,
+      'data': const <String, Object?>{},
+      'printer': target,
+      'callback_id': action == 'listPrinter' ? _listPrinterId : _stateListId,
+    };
+    final apiKey = _apiKey;
+    return webSocketStream(
+      open: () async => RestWebSocket(
+        uri: webSocketUri(connection.baseUri, 'socket/'),
+        auth: apiKey == null ? null : ApiKeyAuth.query(apiKey),
+        connector: _connector,
+        pingInterval: liveStatusInterval,
+        pingMessage: () => request('listPrinter'),
+        commandsOnConnect: () => [request('listPrinter')],
+      ),
+      decode: (json, socket) {
+        if (json is! Map<String, dynamic>) return const [];
+        final data = json['data'];
+        RepetierParsing.checkError(data);
+        switch (json['callback_id']) {
+          case _listPrinterId:
+            final printers = RepetierParsing.list(data);
+            slug ??= printers.firstOrNull?['slug'] as String?;
+            printer = printers.where((p) => p['slug'] == slug).firstOrNull;
+            final current = printer;
+            if (current == null) {
+              throw PrintServerException(
+                PrintServerErrorKind.notFound,
+                message: 'Unknown printer $printerId',
+              );
+            }
+            if (RepetierParsing.state(current) == PrinterState.offline) {
+              return [RepetierParsing.status(current, null)];
+            }
+            socket.send(request('stateList', slug!));
+          case _stateListId when data is Map<String, dynamic>:
+            final current = printer;
+            if (current == null) return const [];
+            return [
+              RepetierParsing.status(
+                current,
+                data[slug] as Map<String, dynamic>?,
+              ),
+            ];
+          case -1 when RepetierParsing.hasJobEvent(data, slug):
+            socket.send(request('listPrinter'));
+        }
+        return const [];
+      },
+    );
+  }
+
+  static const _listPrinterId = 1;
+  static const _stateListId = 2;
 
   @override
   Future<Uint8List> download(RemoteFile file) async =>

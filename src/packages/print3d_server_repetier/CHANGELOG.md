@@ -1,3 +1,10 @@
+## 0.0.3
+
+- `watch()` (capability `liveStatus`): WebSocket `/socket/` (API key as
+  `apikey` query parameter, browsers cannot send handshake headers),
+  `listPrinter` every `liveStatusInterval` (default 3 s) and after job
+  events, `stateList` for temperatures.
+
 ## 0.0.2
 
 - `RepetierClient`: API key in the `x-api-key` header (never in the

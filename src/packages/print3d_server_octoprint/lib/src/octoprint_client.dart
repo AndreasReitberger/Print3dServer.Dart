@@ -24,7 +24,9 @@ final class OctoPrintClient implements PrintServerClient {
     http.Client? httpClient,
     Duration timeout = const Duration(seconds: 15),
     RetryPolicy? retry,
-  }) : _rest = RestApiClient(
+    RestWebSocketConnector? webSocketConnector,
+  }) : _connector = webSocketConnector,
+       _rest = RestApiClient(
          baseUri: connection.baseUri,
          httpClient: httpClient,
          timeout: timeout,
@@ -36,6 +38,7 @@ final class OctoPrintClient implements PrintServerClient {
        );
 
   final RestApiClient _rest;
+  final RestWebSocketConnector? _connector;
   var _closed = false;
 
   @override
@@ -50,6 +53,7 @@ final class OctoPrintClient implements PrintServerClient {
     PrintServerCapability.fileMetadata,
     PrintServerCapability.thumbnails,
     PrintServerCapability.status,
+    PrintServerCapability.liveStatus,
     PrintServerCapability.download,
   };
 
@@ -130,10 +134,63 @@ final class OctoPrintClient implements PrintServerClient {
     return OctoPrintParsing.status(printer, job);
   });
 
+  /// Live status over the push API (SockJS raw WebSocket
+  /// `/sockjs/websocket`).
+  ///
+  /// Opens a passive session with `/api/login` (API key) and
+  /// authenticates the socket with it; then maps the `current` and
+  /// `history` messages. The socket is open only while the stream is
+  /// listened to.
   @override
-  Stream<PrinterStatus> watch({String? printerId}) => Stream.error(
-    const PrintServerException.unsupported(PrintServerCapability.liveStatus),
-  );
+  Stream<PrinterStatus> watch({String? printerId}) {
+    var temperatures = const <Temperature>[];
+    return webSocketStream(
+      open: () async {
+        final session = await _login();
+        return RestWebSocket(
+          uri: webSocketUri(connection.baseUri, 'sockjs/websocket'),
+          connector: _connector,
+          commandsOnConnect: () => [
+            {'auth': '${session.name}:${session.session}'},
+          ],
+        );
+      },
+      decode: (json, socket) {
+        switch (json) {
+          case {'current': final Map<String, dynamic> current} ||
+              {'history': final Map<String, dynamic> current}:
+            final temps = OctoPrintParsing.pushTemperatures(current);
+            if (temps != null) temperatures = temps;
+            return [OctoPrintParsing.pushStatus(current, temperatures)];
+          case {'reauthRequired': _}:
+            throw const PrintServerException(
+              PrintServerErrorKind.unauthorized,
+              message: 'OctoPrint requires a new login for the push API',
+            );
+        }
+        return const [];
+      },
+    );
+  }
+
+  /// A passive login with the API key: user name and session for the
+  /// push API.
+  Future<({String name, String session})> _login() => guardRest(() async {
+    final response = await _rest.post(
+      'api/login',
+      body: const RestBody.json({'passive': true}),
+    );
+    final json = response.ensureSuccess().json! as Map<String, dynamic>;
+    final name = json['name'];
+    final session = json['session'];
+    if (name is! String || session is! String) {
+      throw const PrintServerException(
+        PrintServerErrorKind.unauthorized,
+        message: 'OctoPrint returned no session for the push API',
+      );
+    }
+    return (name: name, session: session);
+  });
 
   @override
   Future<void> close() async {

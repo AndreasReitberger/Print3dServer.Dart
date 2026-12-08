@@ -28,6 +28,7 @@ final class MoonrakerClient implements PrintServerClient {
     Duration timeout = const Duration(seconds: 15),
     RetryPolicy? retry,
     void Function(AuthTokens? tokens)? onTokensChanged,
+    RestWebSocketConnector? webSocketConnector,
   }) {
     RestApiClient build(RestAuth? auth) => RestApiClient(
       baseUri: connection.baseUri,
@@ -44,6 +45,8 @@ final class MoonrakerClient implements PrintServerClient {
         return MoonrakerClient._(
           connection,
           build(ApiKeyAuth.header(apiKey, name: 'X-Api-Key')),
+          webSocketConnector,
+          apiKey: apiKey,
         );
       case PrintServerAuthKind.login:
         final session = build(null);
@@ -63,16 +66,37 @@ final class MoonrakerClient implements PrintServerClient {
             password: credentials.password,
           ),
         );
-        return MoonrakerClient._(connection, build(auth), session);
+        return MoonrakerClient._(
+          connection,
+          build(auth),
+          webSocketConnector,
+          session: session,
+        );
       case _:
-        return MoonrakerClient._(connection, build(null));
+        return MoonrakerClient._(connection, build(null), webSocketConnector);
     }
   }
 
-  new _(this.connection, this._rest, [this._session]);
+  new _(
+    this.connection,
+    this._rest,
+    this._connector, {
+    this._session,
+    this._apiKey,
+  });
+
+  /// Klipper objects that `status` and `watch` read.
+  static const _statusObjects = [
+    'print_stats',
+    'display_status',
+    'heater_bed',
+    'extruder',
+  ];
 
   final RestApiClient _rest;
   final RestApiClient? _session;
+  final RestWebSocketConnector? _connector;
+  final String? _apiKey;
   var _closed = false;
 
   @override
@@ -88,6 +112,7 @@ final class MoonrakerClient implements PrintServerClient {
     PrintServerCapability.thumbnails,
     PrintServerCapability.jobHistory,
     PrintServerCapability.status,
+    PrintServerCapability.liveStatus,
     PrintServerCapability.download,
   };
 
@@ -205,12 +230,7 @@ final class MoonrakerClient implements PrintServerClient {
 
   @override
   Future<PrinterStatus> status({String? printerId}) => guardRest(() async {
-    final status = await _query([
-      'print_stats',
-      'display_status',
-      'heater_bed',
-      'extruder',
-    ]);
+    final status = await _query(_statusObjects);
     if (status == null) {
       return const PrinterStatus(
         printerId: moonrakerPrinterId,
@@ -220,10 +240,93 @@ final class MoonrakerClient implements PrintServerClient {
     return MoonrakerParsing.status(status);
   });
 
+  /// Live status over the JSON-RPC WebSocket (`/websocket`).
+  ///
+  /// Identifies the connection (API key or access token), subscribes to
+  /// the status objects and merges `notify_status_update` changes. While
+  /// Klipper is not connected the stream reports `offline`. The socket
+  /// is open only while the stream is listened to.
   @override
-  Stream<PrinterStatus> watch({String? printerId}) => Stream.error(
-    const PrintServerException.unsupported(PrintServerCapability.liveStatus),
-  );
+  Stream<PrinterStatus> watch({String? printerId}) {
+    final state = <String, Map<String, dynamic>>{};
+    var klippyReady = false;
+    final auth = _rest.auth;
+    Map<String, Object?> subscribe() => {
+      'jsonrpc': '2.0',
+      'method': 'printer.objects.subscribe',
+      'params': {
+        'objects': {for (final o in _statusObjects) o: null},
+      },
+      'id': _subscribeId,
+    };
+    PrinterStatus offline() => const PrinterStatus(
+      printerId: moonrakerPrinterId,
+      state: PrinterState.offline,
+    );
+    return webSocketStream(
+      open: () async => RestWebSocket(
+        uri: webSocketUri(connection.baseUri, 'websocket'),
+        auth: auth,
+        connector: _connector,
+        commandsOnConnect: () => [
+          {
+            'jsonrpc': '2.0',
+            'method': 'server.connection.identify',
+            'params': {
+              'client_name': packageName,
+              'version': packageVersion,
+              'type': 'other',
+              'url': 'https://github.com/AndreasReitberger/Print3dServer.Dart',
+              'api_key': ?_apiKey,
+              'access_token': ?(auth is TokenRefreshAuth
+                  ? auth.tokens?.accessToken
+                  : null),
+            },
+            'id': _identifyId,
+          },
+          subscribe(),
+        ],
+      ),
+      decode: (json, socket) {
+        if (json is! Map<String, dynamic>) return const [];
+        switch (json) {
+          case {'id': _subscribeId, 'result': final Map<String, dynamic> r}:
+            klippyReady = true;
+            state.clear();
+            MoonrakerParsing.mergeStatus(state, r['status']);
+            return [MoonrakerParsing.status(state)];
+          case {'id': _subscribeId, 'error': _}:
+            klippyReady = false;
+            return [offline()];
+          case {'id': _identifyId, 'error': final Object? error}:
+            throw PrintServerException(
+              PrintServerErrorKind.unauthorized,
+              message: 'Moonraker rejected the WebSocket identification',
+              cause: error,
+            );
+          case {
+                'method': 'notify_status_update',
+                'params': [final Object? changes, ...],
+              }
+              when klippyReady:
+            MoonrakerParsing.mergeStatus(state, changes);
+            return [MoonrakerParsing.status(state)];
+          case {'method': 'notify_klippy_ready'}:
+            socket.send(subscribe());
+            return const [];
+          case {
+            'method': 'notify_klippy_disconnected' || 'notify_klippy_shutdown',
+          }:
+            klippyReady = false;
+            return [offline()];
+        }
+        return const [];
+      },
+    );
+  }
+
+  static const _identifyId = 1;
+  static const _subscribeId = 2;
 
   @override
   Future<void> close() async {

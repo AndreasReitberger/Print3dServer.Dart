@@ -1,3 +1,10 @@
+## 0.0.5
+
+- Live status helpers: `webSocketUri` (ws/wss below the base path) and
+  `webSocketStream`, a stream that opens a `RestWebSocket` on listen,
+  closes it on cancel and reports errors as `PrintServerException`.
+- Contract suite: `watch` must not open anything before it is listened to.
+
 ## 0.0.4
 
 - `Thumbnail.width`/`height` may be 0 when the server does not report the

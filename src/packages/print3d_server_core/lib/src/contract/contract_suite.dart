@@ -444,6 +444,17 @@ void _errorTests({
     }
   });
 
+  test('watch opens nothing before it is listened to', () async {
+    final httpClient = MockClient(
+      (request) async => fail('unexpected request ${request.url.path}'),
+    );
+    final client = clientFor(httpClient);
+    final stream = client.watch();
+    await pumpEventQueue();
+    expect(stream, isA<Stream<PrinterStatus>>());
+    await client.close();
+  });
+
   test('close can be called twice', () async {
     final client = clientFor(answering(404));
     await client.close();

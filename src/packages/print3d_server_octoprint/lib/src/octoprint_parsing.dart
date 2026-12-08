@@ -136,6 +136,41 @@ abstract final class OctoPrintParsing {
     );
   }
 
+  /// Newest temperatures of a push message (`temps`), or `null` if it
+  /// has none (OctoPrint only sends new readings).
+  static List<Temperature>? pushTemperatures(Map<String, dynamic> message) {
+    final temps = _maps(message['temps']).toList();
+    if (temps.isEmpty) return null;
+    final latest = Map<String, dynamic>.of(temps.last)..remove('time');
+    return temperatures({'temperature': latest});
+  }
+
+  /// Status from a `current` or `history` push message; [temperatures]
+  /// are the newest known readings.
+  ///
+  /// OctoPrint reports a disconnected printer with no state flags set.
+  static PrinterStatus pushStatus(
+    Map<String, dynamic> message,
+    List<Temperature> temperatures,
+  ) {
+    final state = message['state'] as Map<String, dynamic>?;
+    final flags = state?['flags'] as Map<String, dynamic>? ?? const {};
+    final connected = flags.values.any((v) => v == true);
+    final status = OctoPrintParsing.status(
+      connected ? {'state': state} : null,
+      message,
+    );
+    return PrinterStatus(
+      printerId: status.printerId,
+      state: status.state,
+      fileName: status.fileName,
+      progress: status.progress,
+      printDuration: status.printDuration,
+      remaining: status.remaining,
+      temperatures: connected ? temperatures : const [],
+    );
+  }
+
   static Duration? _seconds(Object? value) =>
       value is num ? Duration(seconds: value.round()) : null;
 

@@ -1,3 +1,10 @@
+## 0.0.3
+
+- `watch()` (capability `liveStatus`): passive `/api/login` with the API
+  key, push API over `/sockjs/websocket`, `current`/`history` messages with
+  state, job, progress and the newest temperatures; `reauthRequired` is
+  reported as unauthorized.
+
 ## 0.0.2
 
 - `OctoPrintClient` (OctoPrint 1.10+): API key in `X-Api-Key`, connection

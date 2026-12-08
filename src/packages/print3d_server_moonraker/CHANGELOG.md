@@ -1,3 +1,11 @@
+## 0.0.3
+
+- `watch()` (capability `liveStatus`): JSON-RPC over `/websocket`,
+  `server.connection.identify` (API key or access token),
+  `printer.objects.subscribe`, merged `notify_status_update` changes;
+  offline while Klipper is disconnected, resubscribes on
+  `notify_klippy_ready`.
+
 ## 0.0.2
 
 - `MoonrakerClient`: no auth (trusted clients), API key (`X-Api-Key`) or
