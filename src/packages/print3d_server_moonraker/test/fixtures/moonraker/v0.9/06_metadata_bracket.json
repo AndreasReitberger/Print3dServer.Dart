@@ -1,0 +1,16 @@
+{
+  "request": {"method": "GET", "path": "/server/files/metadata", "query": {"filename": "parts/bracket.gcode"}},
+  "response": {"status": 200, "body": {"result": {
+    "size": 482113, "modified": 1796061840.0, "uuid": "c0ffee00-1234-4abc-8def-0123456789ab",
+    "slicer": "PrusaSlicer", "slicer_version": "2.9.0", "gcode_start_byte": 41532, "gcode_end_byte": 470120,
+    "layer_count": 112, "object_height": 22.4, "estimated_time": 5421, "nozzle_diameter": 0.4,
+    "layer_height": 0.2, "first_layer_height": 0.2, "first_layer_extr_temp": 240.0, "first_layer_bed_temp": 100.0,
+    "chamber_temp": 0.0, "filament_name": "Generic PETG", "filament_type": "PETG",
+    "filament_total": 6231.5, "filament_weight_total": 18.6,
+    "thumbnails": [
+      {"width": 300, "height": 300, "size": 23011, "relative_path": ".thumbs/bracket-300x300.png"},
+      {"width": 32, "height": 32, "size": 1820, "relative_path": ".thumbs/bracket-32x32.png"}
+    ],
+    "print_start_time": 1796062000.4, "job_id": "00000F", "filename": "parts/bracket.gcode"
+  }}}
+}

@@ -1,0 +1,12 @@
+{
+  "request": {"method": "GET", "path": "/printer/objects/query", "query": {"print_stats": "", "display_status": "", "heater_bed": "", "extruder": ""}},
+  "response": {"status": 200, "body": {"result": {
+    "eventtime": 578243.57,
+    "status": {
+      "print_stats": {"filename": "parts/bracket.gcode", "total_duration": 2410.3, "print_duration": 2297.0, "filament_used": 2615.2, "state": "printing", "message": "", "info": {"total_layer": 112, "current_layer": 47}},
+      "display_status": {"progress": 0.42, "message": null},
+      "heater_bed": {"temperature": 99.8, "target": 100.0, "power": 0.31},
+      "extruder": {"temperature": 239.6, "target": 240.0, "power": 0.52, "can_extrude": true, "pressure_advance": 0.04}
+    }
+  }}}
+}

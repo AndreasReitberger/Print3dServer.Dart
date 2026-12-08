@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/printer/objects/query", "query": {"print_stats": ""}},
+  "response": {"status": 200, "body": {"result": {
+    "eventtime": 578243.12,
+    "status": {"print_stats": {"filename": "parts/bracket.gcode", "total_duration": 2409.8, "print_duration": 2296.5, "filament_used": 2614.9, "state": "printing", "message": ""}}
+  }}}
+}

@@ -1,0 +1,4 @@
+{
+  "request": {"method": "GET", "path": "/server/history/totals"},
+  "response": {"status": 200, "body": {"result": {"job_totals": {"total_jobs": 5, "total_time": 14969.8, "total_print_time": 14387.7, "total_filament_used": 15095.7, "longest_job": 5900.0, "longest_print": 5701.0}, "auxiliary_totals": []}}}
+}
