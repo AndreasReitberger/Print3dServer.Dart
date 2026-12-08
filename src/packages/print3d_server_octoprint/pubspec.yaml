@@ -1,0 +1,16 @@
+name: print3d_server_octoprint
+description: "OctoPrint client for print3d_server_core."
+version: 0.0.1
+repository: https://github.com/AndreasReitberger/Print3dServer.Dart
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  print3d_server_core: ^0.0.1
+
+dev_dependencies:
+  test: ^1.33.0
+  very_good_analysis: ^11.1.0

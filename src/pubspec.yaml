@@ -1,0 +1,11 @@
+name: print3d_server_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/print3d_server_core
+  - packages/print3d_server_octoprint
+  - packages/print3d_server_moonraker
+  - packages/print3d_server_repetier
