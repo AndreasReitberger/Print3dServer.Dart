@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/printer/list"},
+  "response": {"status": 200, "body": {"data": [
+    {"active": true, "analysed": 1, "done": 42.37, "job": "bracket.gcode", "jobid": 31, "linesSend": 204271, "name": "Prusa MK4", "ofLayer": 112, "online": 1, "pauseState": 0, "paused": false, "printStart": 1796062000.4, "printTime": 5421.3, "printedTimeComp": 2297.0, "slug": "prusa_mk4", "start": 1796062000, "totalLines": 482113},
+    {"active": true, "job": "none", "name": "Ender 3", "online": 0, "paused": false, "slug": "ender_3"}
+  ]}}
+}

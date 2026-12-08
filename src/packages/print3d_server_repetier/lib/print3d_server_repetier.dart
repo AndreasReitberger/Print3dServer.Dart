@@ -2,3 +2,4 @@
 library;
 
 export 'src/package_info.dart';
+export 'src/repetier_client.dart';

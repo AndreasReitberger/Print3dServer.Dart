@@ -1,0 +1,149 @@
+import 'package:print3d_server_core/print3d_server_core.dart';
+
+/// Parses Repetier-Server JSON into `print3d_server_core` models.
+///
+/// Casts throw a `TypeError` for unexpected shapes, which `guardRest` turns
+/// into a `badResponse` error.
+abstract final class RepetierParsing {
+  /// The list of a response that is either a list or `{"data": [...]}`.
+  static List<Map<String, dynamic>> list(Object? json) {
+    final value = json is Map<String, dynamic> ? json['data'] : json;
+    return (value! as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  /// Throws if [json] is a Repetier error object such as
+  /// `{"error": "Authorization required"}`.
+  static void checkError(Object? json) {
+    if (json is! Map<String, dynamic>) return;
+    final error = json['error'];
+    if (error is! String) return;
+    final auth = error.toLowerCase().contains('authoriz');
+    throw PrintServerException(
+      auth ? PrintServerErrorKind.unauthorized : PrintServerErrorKind.server,
+      message: auth ? 'Authorization required' : 'Server error',
+    );
+  }
+
+  /// A printer of `/printer/list` or `listPrinter`.
+  static RemotePrinter printer(Map<String, dynamic> json) => RemotePrinter(
+    id: json['slug'] as String,
+    name: json['name'] as String? ?? json['slug'] as String,
+    state: state(json),
+  );
+
+  /// Printer state from `online`, `job` and `paused`.
+  static PrinterState state(Map<String, dynamic> json) {
+    final online = json['online'];
+    final isOnline = online == true || (online is num && online > 0);
+    if (!isOnline) return PrinterState.offline;
+    if (json['paused'] == true) return PrinterState.paused;
+    final job = json['job'] as String?;
+    if (job != null && job.isNotEmpty && job != 'none') {
+      return PrinterState.printing;
+    }
+    return PrinterState.idle;
+  }
+
+  /// A model of `listModels` for the printer [slug].
+  static RemoteFile model(Map<String, dynamic> json, String slug) {
+    final id = '${json['id']}';
+    final name = json['name'] as String;
+    final group = json['group'] as String?;
+    return RemoteFile(
+      path: group == null || group == '#' ? name : '$group/$name',
+      name: name,
+      printerId: slug,
+      size: (json['length'] as num?)?.toInt(),
+      modified: _millis(json['created']),
+      group: group,
+      serverId: id,
+    );
+  }
+
+  /// Slicer data of a model entry, or `null` if it is not analysed yet.
+  static SlicedFileMetadata? metadata(Map<String, dynamic> json, String slug) {
+    final printTime = (json['printTime'] as num?)?.toDouble();
+    final usage = (json['extruderUsage'] as List<dynamic>? ?? const [])
+        .whereType<num>()
+        .toList();
+    final total = (json['filamentTotal'] as num?)?.toDouble();
+    if ((printTime == null || printTime <= 0) && usage.isEmpty) return null;
+    return SlicedFileMetadata(
+      estimatedPrintTime: printTime == null
+          ? null
+          : Duration(milliseconds: (printTime * 1000).round()),
+      filament: usage.isNotEmpty
+          ? [
+              for (var i = 0; i < usage.length; i++)
+                FilamentUsage(tool: i, lengthMm: usage[i].toDouble()),
+            ]
+          : [if (total != null) FilamentUsage(lengthMm: total)],
+      thumbnails: [
+        Thumbnail(
+          width: 0,
+          height: 0,
+          path:
+              'dyn/render_image?q=models&id=${json['id']}'
+              '&slug=${Uri.encodeQueryComponent(slug)}&t=l',
+        ),
+      ],
+    );
+  }
+
+  /// Status from the `listPrinter` entry and the `stateList` entry of one
+  /// printer (`null` if the printer has no state).
+  static PrinterStatus status(
+    Map<String, dynamic> printer,
+    Map<String, dynamic>? state,
+  ) {
+    final printerState = RepetierParsing.state(printer);
+    final active =
+        printerState == PrinterState.printing ||
+        printerState == PrinterState.paused;
+    final done = (printer['done'] as num?)?.toDouble();
+    final printTime = (printer['printTime'] as num?)?.toDouble();
+    final printed = (printer['printedTimeComp'] as num?)?.toDouble();
+    return PrinterStatus(
+      printerId: printer['slug'] as String,
+      state: printerState,
+      fileName: active ? printer['job'] as String? : null,
+      progress: active && done != null ? (done / 100).clamp(0, 1) : null,
+      printDuration: active && printed != null ? _seconds(printed) : null,
+      remaining: active && printTime != null && printed != null
+          ? _seconds((printTime - printed).clamp(0, double.infinity))
+          : null,
+      temperatures: state == null ? const [] : temperatures(state),
+    );
+  }
+
+  /// Temperatures of a `stateList` entry (`extruder[]`, `heatedBed`,
+  /// `heatedBeds[]`, `heatedChambers[]`).
+  static List<Temperature> temperatures(Map<String, dynamic> state) {
+    Temperature? read(String sensor, Object? value) =>
+        value is Map<String, dynamic> && value['tempRead'] is num
+        ? Temperature(
+            sensor: sensor,
+            actual: (value['tempRead'] as num).toDouble(),
+            target: (value['tempSet'] as num?)?.toDouble(),
+          )
+        : null;
+    final extruders = state['extruder'] as List<dynamic>? ?? const [];
+    final beds = state['heatedBeds'] as List<dynamic>? ?? [state['heatedBed']];
+    final chambers = state['heatedChambers'] as List<dynamic>? ?? const [];
+    return [
+      for (var i = 0; i < extruders.length; i++)
+        ?read('extruder$i', extruders[i]),
+      for (var i = 0; i < beds.length; i++)
+        ?read(i == 0 ? 'bed' : 'bed$i', beds[i]),
+      for (var i = 0; i < chambers.length; i++)
+        ?read(i == 0 ? 'chamber' : 'chamber$i', chambers[i]),
+    ];
+  }
+
+  static Duration _seconds(num value) =>
+      Duration(milliseconds: (value * 1000).round());
+
+  static DateTime? _millis(Object? value) => value is num
+      ? DateTime.fromMillisecondsSinceEpoch(value.toInt(), isUtc: true)
+      : null;
+}
