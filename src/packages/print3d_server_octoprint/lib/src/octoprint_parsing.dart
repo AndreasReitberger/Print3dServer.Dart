@@ -136,6 +136,16 @@ abstract final class OctoPrintParsing {
     );
   }
 
+  /// The webcam of `/api/settings` (`webcam`), if enabled and set up.
+  static List<Webcam> webcams(Map<String, dynamic> settings, Uri base) {
+    final webcam = settings['webcam'] as Map<String, dynamic>?;
+    if (webcam == null || webcam['webcamEnabled'] == false) return const [];
+    final stream = resolveWebcamUri(base, webcam['streamUrl']);
+    final snapshot = resolveWebcamUri(base, webcam['snapshotUrl']);
+    if (stream == null && snapshot == null) return const [];
+    return [Webcam(name: 'Webcam', streamUri: stream, snapshotUri: snapshot)];
+  }
+
   /// Newest temperatures of a push message (`temps`), or `null` if it
   /// has none (OctoPrint only sends new readings).
   static List<Temperature>? pushTemperatures(Map<String, dynamic> message) {

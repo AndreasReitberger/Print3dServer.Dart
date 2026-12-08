@@ -1,3 +1,11 @@
+## 0.0.4
+
+- Implements `PrintServerControl`: `printer/print/start|pause|resume|cancel`,
+  upload to `server/files/upload` (optionally printing), G-code via
+  `printer/gcode/script`, temperatures via `SET_HEATER_TEMPERATURE` (heater
+  names checked against G-code injection), fan via `M106`, webcams from
+  `server/webcams/list`.
+
 ## 0.0.3
 
 - `watch()` (capability `liveStatus`): JSON-RPC over `/websocket`,

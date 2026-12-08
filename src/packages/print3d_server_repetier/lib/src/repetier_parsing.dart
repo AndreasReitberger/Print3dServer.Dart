@@ -90,6 +90,42 @@ abstract final class RepetierParsing {
     );
   }
 
+  /// Action and data that set [heater] (`extruder<n>`, `bed`, `bed<n>`)
+  /// to [target] °C.
+  static (String, Map<String, Object?>) temperatureCommand(
+    String heater,
+    int target,
+  ) {
+    final match = RegExp(r'^(extruder|bed)(\d*)$').firstMatch(heater);
+    if (match == null) {
+      throw ArgumentError.value(heater, 'heater', 'is not a heater');
+    }
+    final index = int.tryParse(match[2]!) ?? 0;
+    return match[1] == 'extruder'
+        ? ('setExtruderTemperature', {'temperature': target, 'extruder': index})
+        : ('setBedTemperature', {'temperature': target, 'bedId': index});
+  }
+
+  /// Webcams of `getPrinterConfig` (`webcams` list of newer versions, or
+  /// the single `webcam` object).
+  static List<Webcam> webcams(Object? config, Uri base) {
+    if (config is! Map<String, dynamic>) return const [];
+    final list = config['webcams'] is List
+        ? (config['webcams'] as List).whereType<Map<String, dynamic>>()
+        : [?config['webcam'] as Map<String, dynamic>?];
+    var i = 0;
+    return [
+      for (final cam in list)
+        if (resolveWebcamUri(base, cam['dynamicUrl']) != null ||
+            resolveWebcamUri(base, cam['staticUrl']) != null)
+          Webcam(
+            name: 'Webcam ${++i}',
+            streamUri: resolveWebcamUri(base, cam['dynamicUrl']),
+            snapshotUri: resolveWebcamUri(base, cam['staticUrl']),
+          ),
+    ];
+  }
+
   /// Events after which `watch` asks for the printer list again.
   static const jobEvents = {
     'jobStarted',

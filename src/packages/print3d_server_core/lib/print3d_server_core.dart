@@ -5,6 +5,7 @@
 library;
 
 export 'src/connection.dart';
+export 'src/control.dart';
 export 'src/enums.dart';
 export 'src/exceptions.dart';
 export 'src/live_status.dart';

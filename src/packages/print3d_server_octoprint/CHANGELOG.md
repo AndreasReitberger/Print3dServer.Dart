@@ -1,3 +1,10 @@
+## 0.0.4
+
+- Implements `PrintServerControl`: job commands (`select` + `print`,
+  `pause`/`resume`, `cancel`), upload to `api/files/local` (optionally
+  printing), G-code via `api/printer/command`, temperatures for `toolN`,
+  `bed`, `chamber`, fan via `M106`, webcam from `api/settings`.
+
 ## 0.0.3
 
 - `watch()` (capability `liveStatus`): passive `/api/login` with the API

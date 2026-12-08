@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ar_rest_api_client/ar_rest_api_client.dart'
@@ -15,7 +16,12 @@ import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 /// may log). Models (files) are stored per printer; pass a printer slug as
 /// `printerId`. Repetier-Server offers no job history in its API that this
 /// connector uses yet, so `jobHistory` is not offered.
-final class RepetierClient implements PrintServerClient {
+///
+/// Printer control ([PrintServerControl]) uses the printer API actions
+/// (`copyModel`, `stopJob`, `continueJob`, `send`, temperatures, fans) and
+/// the model upload; heaters are `extruder0`, ..., `bed`, `bed1`, ... as
+/// reported in the status.
+final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
@@ -63,6 +69,8 @@ final class RepetierClient implements PrintServerClient {
     PrintServerCapability.status,
     PrintServerCapability.liveStatus,
     PrintServerCapability.multiplePrinters,
+    PrintServerCapability.control,
+    PrintServerCapability.webcam,
   };
 
   Future<Object?> _get(String path, [Map<String, Object?>? query]) async {
@@ -73,6 +81,21 @@ final class RepetierClient implements PrintServerClient {
 
   Future<Object?> _action(String slug, String action) =>
       _get('printer/api/${Uri.encodeComponent(slug)}', {'a': action});
+
+  /// Runs a printer API action that changes something (POST).
+  Future<Object?> _command(
+    String slug,
+    String action, [
+    Map<String, Object?> data = const {},
+  ]) async {
+    final response = await _rest.post(
+      'printer/api/${Uri.encodeComponent(slug)}',
+      query: {'a': action, 'data': jsonEncode(data)},
+    );
+    final json = response.ensureSuccess().json;
+    RepetierParsing.checkError(json);
+    return json;
+  }
 
   @override
   Future<ServerInfo> testConnection() => guardRest(() async {
@@ -230,6 +253,116 @@ final class RepetierClient implements PrintServerClient {
 
   static const _listPrinterId = 1;
   static const _stateListId = 2;
+
+  @override
+  Future<void> startPrint(RemoteFile file) => guardRest(() async {
+    final id = int.tryParse(file.serverId ?? '');
+    if (id == null) {
+      throw ArgumentError.value(file, 'file', 'has no Repetier model id');
+    }
+    await _command(await _slug(file.printerId), 'copyModel', {
+      'id': id,
+      'autostart': true,
+    });
+  });
+
+  @override
+  Future<void> pause({String? printerId}) => guardRest(() async {
+    await _command(await _slug(printerId), 'send', {'cmd': '@pause'});
+  });
+
+  @override
+  Future<void> resume({String? printerId}) => guardRest(() async {
+    await _command(await _slug(printerId), 'continueJob');
+  });
+
+  @override
+  Future<void> cancel({String? printerId}) => guardRest(() async {
+    await _command(await _slug(printerId), 'stopJob');
+  });
+
+  @override
+  Future<RemoteFile> upload(
+    String path,
+    Uint8List bytes, {
+    String? printerId,
+    bool startPrint = false,
+  }) => guardRest(() async {
+    final slug = await _slug(printerId);
+    final slash = path.lastIndexOf('/');
+    final group = slash < 0 ? '' : path.substring(0, slash);
+    final name = path.substring(slash + 1);
+    final response = await _rest.upload(
+      'printer/model/${Uri.encodeComponent(slug)}',
+      query: {
+        'a': 'upload',
+        'name': name,
+        if (group.isNotEmpty) 'group': group,
+      },
+      files: [RestFile.bytes('filename', bytes, filename: name)],
+    );
+    RepetierParsing.checkError(response.ensureSuccess().json);
+    final model = (await _models(slug))
+        .where((m) => m['name'] == name || m['name'] == _stem(name))
+        .lastOrNull;
+    if (model == null) {
+      throw PrintServerException(
+        PrintServerErrorKind.badResponse,
+        message: 'Uploaded model $name not found',
+      );
+    }
+    final file = RepetierParsing.model(model, slug);
+    if (startPrint) await this.startPrint(file);
+    return file;
+  });
+
+  static String _stem(String name) {
+    final dot = name.lastIndexOf('.');
+    return dot <= 0 ? name : name.substring(0, dot);
+  }
+
+  @override
+  Future<void> sendGcode(String gcode, {String? printerId}) =>
+      guardRest(() async {
+        final slug = await _slug(printerId);
+        for (final line in gcode.split('\n')) {
+          if (line.trim().isEmpty) continue;
+          await _command(slug, 'send', {'cmd': line.trim()});
+        }
+      });
+
+  @override
+  Future<void> setTemperature(
+    String heater,
+    double target, {
+    String? printerId,
+  }) {
+    checkTargetTemperature(target);
+    final (action, data) = RepetierParsing.temperatureCommand(
+      heater,
+      target.round(),
+    );
+    return guardRest(() async {
+      await _command(await _slug(printerId), action, data);
+    });
+  }
+
+  @override
+  Future<void> setFanSpeed(double speed, {String? printerId}) {
+    final pwm = fanSpeedToPwm(speed);
+    return guardRest(() async {
+      await _command(await _slug(printerId), 'setFanSpeed', {
+        'speed': pwm,
+        'fanId': 0,
+      });
+    });
+  }
+
+  @override
+  Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
+    final config = await _action(await _slug(printerId), 'getPrinterConfig');
+    return RepetierParsing.webcams(config, connection.baseUri);
+  });
 
   @override
   Future<Uint8List> download(RemoteFile file) async =>

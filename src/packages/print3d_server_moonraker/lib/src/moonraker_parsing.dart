@@ -158,6 +158,31 @@ abstract final class MoonrakerParsing {
     _ => PrinterState.unknown,
   };
 
+  /// The Klipper heater name for a sensor of `PrinterStatus.temperatures`
+  /// (`heater_generic chamber` becomes `chamber`).
+  ///
+  /// Throws an [ArgumentError] for names that could inject G-code.
+  static String heaterName(String sensor) {
+    final name = sensor.trim().split(' ').last;
+    if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(name)) {
+      throw ArgumentError.value(sensor, 'heater', 'is not a heater name');
+    }
+    return name;
+  }
+
+  /// Webcams of `server/webcams/list`; disabled ones are left out.
+  static List<Webcam> webcams(Map<String, dynamic> result, Uri base) => [
+    for (final cam
+        in (result['webcams'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>())
+      if (cam['enabled'] != false)
+        Webcam(
+          name: cam['name'] as String? ?? 'Webcam',
+          streamUri: resolveWebcamUri(base, cam['stream_url']),
+          snapshotUri: resolveWebcamUri(base, cam['snapshot_url']),
+        ),
+  ];
+
   /// Merges a `status` object (from a query, a subscription or
   /// `notify_status_update`) into [state]; only changed fields are sent.
   static void mergeStatus(

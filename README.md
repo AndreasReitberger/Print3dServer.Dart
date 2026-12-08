@@ -55,6 +55,17 @@ for p in packages/*/; do (cd "$p" && dart test); done
 
 `watch()` streams `PrinterStatus` over the server's WebSocket (OctoPrint push API, Moonraker JSON-RPC, Repetier-Server socket). The socket is opened when the stream is listened to and closed when the subscription is cancelled; reconnects come from `RestWebSocket`. Connectors take a `webSocketConnector` so tests can use `FakeWebSocketServer` from `package:ar_rest_api_client/testing.dart`.
 
+### Printer control
+
+Control is optional and kept out of `PrintServerClient`, so read-only use is unaffected. Connectors that support it also implement `PrintServerControl` (start, pause, resume, cancel, upload, G-code, temperatures, fan, webcams). Check the capability first, and ask the user before calling: these calls move a real machine.
+
+```dart
+if (client case final PrintServerControl control
+    when client.capabilities.contains(PrintServerCapability.control)) {
+  await control.pause();
+}
+```
+
 ### Contract tests and fixtures
 
 Every connector runs the shared suite from `package:print3d_server_core/contract.dart` against recorded responses of real servers:

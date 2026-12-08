@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:print3d_server_core/src/connection.dart';
 import 'package:print3d_server_core/src/contract/matchers.dart';
+import 'package:print3d_server_core/src/control.dart';
 import 'package:print3d_server_core/src/enums.dart';
 import 'package:print3d_server_core/src/exceptions.dart';
 import 'package:print3d_server_core/src/models.dart';
@@ -442,6 +443,15 @@ void _errorTests({
         reason: '${capability.name} is not offered',
       );
     }
+  });
+
+  test('control capabilities come with PrintServerControl', () async {
+    final client = clientFor(answering(404));
+    final offersControl =
+        client.capabilities.contains(PrintServerCapability.control) ||
+        client.capabilities.contains(PrintServerCapability.webcam);
+    if (offersControl) expect(client, isA<PrintServerControl>());
+    await client.close();
   });
 
   test('watch opens nothing before it is listened to', () async {

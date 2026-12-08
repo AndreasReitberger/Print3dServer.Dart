@@ -1,3 +1,10 @@
+## 0.0.4
+
+- Implements `PrintServerControl`: `copyModel` with `autostart`,
+  pause via `@pause`, `continueJob`, `stopJob`, model upload to
+  `printer/model/<slug>`, G-code via `send`, `setExtruderTemperature`,
+  `setBedTemperature`, `setFanSpeed`, webcams from `getPrinterConfig`.
+
 ## 0.0.3
 
 - `watch()` (capability `liveStatus`): WebSocket `/socket/` (API key as
