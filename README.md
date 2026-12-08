@@ -49,7 +49,41 @@ for p in packages/*/; do (cd "$p" && dart test); done
 
 1. Create `src/packages/print3d_server_<name>` with `resolution: workspace` and add it to `workspace:` in `src/pubspec.yaml`.
 2. Implement `PrintServerClient` from `print3d_server_core`.
-3. Record anonymised fixtures and run the contract test suite.
+3. Record anonymised fixtures and run the contract test suite (see below).
+
+### Contract tests and fixtures
+
+Every connector runs the shared suite from `package:print3d_server_core/contract.dart` against recorded responses of real servers:
+
+```dart
+import 'package:print3d_server_core/contract.dart';
+import 'package:print3d_server_core/print3d_server_core.dart';
+
+void main() {
+  runPrintServerContract(
+    type: PrintServerType.moonraker,
+    create: (setup) => MoonrakerClient(
+      setup.connection,
+      setup.credentials,
+      httpClient: setup.httpClient,
+      timeout: setup.timeout,
+      retry: setup.retry,
+    ),
+    fixturesDirectory: 'test/fixtures/moonraker',
+    versions: const {
+      'v0.9': ContractExpectations(serverVersion: 'v0.9.3', metadataPath: 'benchy.gcode', jobCount: 3),
+    },
+  );
+}
+```
+
+Fixtures live in `test/fixtures/<server>/<version>/`, one JSON file per request in the format of `Fixture` from `package:ar_rest_api_client/testing.dart`. Files are matched in path order, so put a fixture with more query parameters (for example `cursor`) before the one without. A test fails if the connector sends a request without a fixture. The error tests (401, 403, 5xx, invalid JSON, unreachable, timeout, unsupported capabilities, no secrets in messages) need no fixtures. `test/fixtures/sample/` in `print3d_server_core` shows a complete set.
+
+To record fixtures from your own server:
+
+1. Wrap the HTTP client in `RecordingClient` from `package:ar_rest_api_client/testing.dart` and run the connector calls once against the server.
+2. Call `writeTo('test/fixtures/<server>/<version>')`. The recorder replaces the host with `printer.local` and removes API keys, tokens, passwords and cookies.
+3. Review every file before committing: replace serial numbers, user names, real file names and IP addresses in the bodies, and shorten long lists. Never commit real API keys, tokens or host names.
 
 ## License
 

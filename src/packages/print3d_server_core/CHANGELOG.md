@@ -1,3 +1,15 @@
+## 0.0.3
+
+- Contract test suite `package:print3d_server_core/contract.dart`:
+  `runPrintServerContract` checks connection test, printers, files,
+  metadata, download, history paging and status against recorded fixtures,
+  plus errors (401, 403, 5xx, invalid JSON, unreachable, timeout,
+  unsupported capabilities, no secrets in messages). Matchers
+  `isPrintServerException` and `throwsPrintServerException`.
+- `RestException.toPrintServerException()` and `guardRest` map
+  `ar_rest_api_client` errors to `PrintServerException`.
+- Depends on `ar_rest_api_client`.
+
 ## 0.0.2
 
 - `PrintServerClient` interface (read-only, capabilities), `PrintServerRegistry`.

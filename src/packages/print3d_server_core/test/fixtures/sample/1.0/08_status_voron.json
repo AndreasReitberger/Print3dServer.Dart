@@ -1,0 +1,12 @@
+{
+  "request": {"method": "GET", "path": "/api/printers/voron/status"},
+  "response": {
+    "status": 200,
+    "body": {
+      "state": "printing",
+      "file": "parts/bracket.gcode",
+      "progress": 0.42,
+      "temperatures": [{"sensor": "extruder", "actual": 239.8, "target": 240}]
+    }
+  }
+}
