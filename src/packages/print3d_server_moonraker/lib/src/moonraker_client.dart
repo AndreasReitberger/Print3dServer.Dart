@@ -17,7 +17,11 @@ import 'package:print3d_server_moonraker/src/package_info.dart';
 ///   `credentials.password`; tokens from `credentials.token` and
 ///   `refreshToken` are reused and refreshed when they expire.
 ///   `onTokensChanged` lets the app store new tokens.
-final class MoonrakerClient implements PrintServerClient {
+///
+/// Printer control ([PrintServerControl]) uses the print, G-code, upload
+/// and webcam endpoints; heaters are Klipper objects (`extruder`,
+/// `heater_bed`, `heater_generic <name>`).
+final class MoonrakerClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
@@ -114,6 +118,8 @@ final class MoonrakerClient implements PrintServerClient {
     PrintServerCapability.status,
     PrintServerCapability.liveStatus,
     PrintServerCapability.download,
+    PrintServerCapability.control,
+    PrintServerCapability.webcam,
   };
 
   Future<T> _result<T>(String path, [Map<String, Object?>? query]) async =>
@@ -327,6 +333,88 @@ final class MoonrakerClient implements PrintServerClient {
 
   static const _identifyId = 1;
   static const _subscribeId = 2;
+
+  Future<void> _post(String path, [Map<String, Object?>? body]) async {
+    (await _rest.post(
+      path,
+      body: body == null ? null : RestBody.json(body),
+    )).ensureSuccess();
+  }
+
+  @override
+  Future<void> startPrint(RemoteFile file) =>
+      guardRest(() => _post('printer/print/start', {'filename': file.path}));
+
+  @override
+  Future<void> pause({String? printerId}) =>
+      guardRest(() => _post('printer/print/pause'));
+
+  @override
+  Future<void> resume({String? printerId}) =>
+      guardRest(() => _post('printer/print/resume'));
+
+  @override
+  Future<void> cancel({String? printerId}) =>
+      guardRest(() => _post('printer/print/cancel'));
+
+  @override
+  Future<RemoteFile> upload(
+    String path,
+    Uint8List bytes, {
+    String? printerId,
+    bool startPrint = false,
+  }) => guardRest(() async {
+    final slash = path.lastIndexOf('/');
+    final folder = slash < 0 ? '' : path.substring(0, slash);
+    final name = path.substring(slash + 1);
+    final response = await _rest.upload(
+      'server/files/upload',
+      files: [RestFile.bytes('file', bytes, filename: name)],
+      fields: {
+        'root': 'gcodes',
+        if (folder.isNotEmpty) 'path': folder,
+        if (startPrint) 'print': 'true',
+      },
+    );
+    final json = response.ensureSuccess().json! as Map<String, dynamic>;
+    final item = (json['result'] ?? json) as Map<String, dynamic>;
+    final stored =
+        (item['item'] as Map<String, dynamic>?)?['path'] as String? ?? path;
+    return RemoteFile(
+      path: stored,
+      name: stored.split('/').last,
+      size: bytes.length,
+      group: folder.isEmpty ? null : folder,
+    );
+  });
+
+  @override
+  Future<void> sendGcode(String gcode, {String? printerId}) =>
+      guardRest(() => _post('printer/gcode/script', {'script': gcode}));
+
+  @override
+  Future<void> setTemperature(
+    String heater,
+    double target, {
+    String? printerId,
+  }) {
+    checkTargetTemperature(target);
+    final name = MoonrakerParsing.heaterName(heater);
+    return sendGcode(
+      'SET_HEATER_TEMPERATURE HEATER=$name '
+      'TARGET=${target.toStringAsFixed(1)}',
+    );
+  }
+
+  @override
+  Future<void> setFanSpeed(double speed, {String? printerId}) =>
+      sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  @override
+  Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('server/webcams/list');
+    return MoonrakerParsing.webcams(result, connection.baseUri);
+  });
 
   @override
   Future<void> close() async {

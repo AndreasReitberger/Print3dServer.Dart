@@ -1,3 +1,16 @@
+## 0.0.6
+
+- `PrintServerControl` (optional interface, capability `control`):
+  `startPrint`, `pause`, `resume`, `cancel`, `upload`, `sendGcode`,
+  `setTemperature`, `setFanSpeed`, and `webcams` (capability `webcam`)
+  returning `Webcam` entries.
+- Helpers `fanSpeedToPwm`, `checkTargetTemperature`, `resolveWebcamUri`,
+  `requireCapability`.
+- New error kind `conflict` for HTTP 409 (printer not in a state that
+  allows the call); it was `server` before.
+- Contract suite: a connector that offers `control` or `webcam` must
+  implement `PrintServerControl`.
+
 ## 0.0.5
 
 - Live status helpers: `webSocketUri` (ws/wss below the base path) and

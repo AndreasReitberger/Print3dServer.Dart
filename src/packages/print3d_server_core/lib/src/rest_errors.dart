@@ -16,7 +16,7 @@ extension RestExceptionMapping on RestException {
       RestUnauthorizedException() => PrintServerErrorKind.unauthorized,
       RestForbiddenException() => PrintServerErrorKind.forbidden,
       RestNotFoundException() => PrintServerErrorKind.notFound,
-      RestConflictException() => PrintServerErrorKind.server,
+      RestConflictException() => PrintServerErrorKind.conflict,
       RestRateLimitedException() => PrintServerErrorKind.server,
       RestServerException() => PrintServerErrorKind.server,
       RestBadResponseException() => PrintServerErrorKind.badResponse,

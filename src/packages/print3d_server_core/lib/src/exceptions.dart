@@ -20,6 +20,10 @@ enum PrintServerErrorKind {
   /// The server or connector does not support the call.
   unsupported,
 
+  /// The printer is not in a state that allows this (HTTP 409), for
+  /// example pausing without a running job.
+  conflict,
+
   /// The server answered with an error (5xx) or an unexpected response.
   server,
 

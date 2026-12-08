@@ -14,7 +14,11 @@ import 'package:print3d_server_octoprint/src/package_info.dart';
 /// `OctoPrintAppKeys` to let the user approve a key in the OctoPrint UI.
 /// OctoPrint has no job history in its core API, so `jobHistory` is not
 /// offered.
-final class OctoPrintClient implements PrintServerClient {
+///
+/// Printer control ([PrintServerControl]) uses the job, file, printer and
+/// settings endpoints; heaters are `tool0`, `tool1`, ..., `bed` and
+/// `chamber` as reported in the status.
+final class OctoPrintClient implements PrintServerControl {
   /// Creates a client for [connection] with `credentials.apiKey`.
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
@@ -55,6 +59,8 @@ final class OctoPrintClient implements PrintServerClient {
     PrintServerCapability.status,
     PrintServerCapability.liveStatus,
     PrintServerCapability.download,
+    PrintServerCapability.control,
+    PrintServerCapability.webcam,
   };
 
   Future<Map<String, dynamic>> _getObject(String path) async =>
@@ -172,6 +178,108 @@ final class OctoPrintClient implements PrintServerClient {
       },
     );
   }
+
+  Future<void> _post(String path, Map<String, Object?> body) async {
+    (await _rest.post(path, body: RestBody.json(body))).ensureSuccess();
+  }
+
+  @override
+  Future<void> startPrint(RemoteFile file) => guardRest(
+    () => _post('api/files/${_location(file)}', {
+      'command': 'select',
+      'print': true,
+    }),
+  );
+
+  @override
+  Future<void> pause({String? printerId}) => guardRest(
+    () => _post('api/job', {'command': 'pause', 'action': 'pause'}),
+  );
+
+  @override
+  Future<void> resume({String? printerId}) => guardRest(
+    () => _post('api/job', {'command': 'pause', 'action': 'resume'}),
+  );
+
+  @override
+  Future<void> cancel({String? printerId}) =>
+      guardRest(() => _post('api/job', {'command': 'cancel'}));
+
+  @override
+  Future<RemoteFile> upload(
+    String path,
+    Uint8List bytes, {
+    String? printerId,
+    bool startPrint = false,
+  }) => guardRest(() async {
+    final slash = path.lastIndexOf('/');
+    final folder = slash < 0 ? '' : path.substring(0, slash);
+    final name = path.substring(slash + 1);
+    final response = await _rest.upload(
+      'api/files/local',
+      files: [RestFile.bytes('file', bytes, filename: name)],
+      fields: {
+        if (folder.isNotEmpty) 'path': folder,
+        if (startPrint) 'print': 'true',
+      },
+    );
+    final json = response.ensureSuccess().json! as Map<String, dynamic>;
+    final local =
+        (json['files'] as Map<String, dynamic>?)?['local']
+            as Map<String, dynamic>?;
+    final stored = local?['path'] as String? ?? path;
+    return RemoteFile(
+      path: stored,
+      name: local?['name'] as String? ?? name,
+      size: bytes.length,
+      group: folder.isEmpty ? null : folder,
+    );
+  });
+
+  @override
+  Future<void> sendGcode(String gcode, {String? printerId}) => guardRest(
+    () => _post('api/printer/command', {
+      'commands': [
+        for (final line in gcode.split('\n'))
+          if (line.trim().isNotEmpty) line.trim(),
+      ],
+    }),
+  );
+
+  @override
+  Future<void> setTemperature(
+    String heater,
+    double target, {
+    String? printerId,
+  }) {
+    checkTargetTemperature(target);
+    final (path, body) = switch (heater) {
+      'bed' => ('api/printer/bed', {'command': 'target', 'target': target}),
+      'chamber' => (
+        'api/printer/chamber',
+        {'command': 'target', 'target': target},
+      ),
+      _ when RegExp(r'^tool\d+$').hasMatch(heater) => (
+        'api/printer/tool',
+        {
+          'command': 'target',
+          'targets': {heater: target},
+        },
+      ),
+      _ => throw ArgumentError.value(heater, 'heater', 'is not a heater'),
+    };
+    return guardRest(() => _post(path, body));
+  }
+
+  @override
+  Future<void> setFanSpeed(double speed, {String? printerId}) =>
+      sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  @override
+  Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
+    final settings = await _getObject('api/settings');
+    return OctoPrintParsing.webcams(settings, connection.baseUri);
+  });
 
   /// A passive login with the API key: user name and session for the
   /// push API.
