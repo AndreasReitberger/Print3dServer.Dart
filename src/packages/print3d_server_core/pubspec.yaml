@@ -1,6 +1,6 @@
 name: print3d_server_core
 description: "Common interface, models, errors and contract tests for 3D print server clients (OctoPrint, Moonraker, Repetier-Server)."
-version: 0.0.2
+version: 0.0.3
 repository: https://github.com/AndreasReitberger/Print3dServer.Dart
 publish_to: none
 resolution: workspace
@@ -8,6 +8,15 @@ resolution: workspace
 environment:
   sdk: ^3.14.0
 
-dev_dependencies:
+dependencies:
+  ar_rest_api_client:
+    git:
+      url: https://github.com/AndreasReitberger/RestApiClient.Dart.git
+      path: src
+      ref: main
+  http: ^1.6.0
+  # Used by the contract suite (package:print3d_server_core/contract.dart).
   test: ^1.33.0
+
+dev_dependencies:
   very_good_analysis: ^11.1.0

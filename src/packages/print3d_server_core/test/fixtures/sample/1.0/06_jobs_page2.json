@@ -1,0 +1,14 @@
+{
+  "request": {"method": "GET", "path": "/api/jobs", "query": {"limit": "2", "cursor": "2"}},
+  "response": {
+    "status": 200,
+    "body": {
+      "total": 5,
+      "next": "4",
+      "jobs": [
+        {"id": "j3", "file": "parts/bracket.gcode", "status": "cancelled", "start": "2026-11-20T08:00:00Z", "end": "2026-11-20T08:40:00Z"},
+        {"id": "j2", "file": "benchy.gcode", "status": "completed", "start": "2026-11-03T12:00:00Z", "end": "2026-11-03T13:30:00Z"}
+      ]
+    }
+  }
+}

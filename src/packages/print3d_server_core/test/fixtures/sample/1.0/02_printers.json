@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/api/printers"},
+  "response": {
+    "status": 200,
+    "body": [
+      {"id": "voron", "name": "Voron 2.4", "state": "printing"},
+      {"id": "mk4", "name": "MK4", "state": "idle"}
+    ]
+  }
+}

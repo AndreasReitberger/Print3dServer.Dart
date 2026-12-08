@@ -10,3 +10,4 @@ export 'src/exceptions.dart';
 export 'src/models.dart';
 export 'src/package_info.dart';
 export 'src/print_server_client.dart';
+export 'src/rest_errors.dart';

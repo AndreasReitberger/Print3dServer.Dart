@@ -1,0 +1,14 @@
+{
+  "request": {"method": "GET", "path": "/api/jobs", "query": {"limit": "2"}},
+  "response": {
+    "status": 200,
+    "body": {
+      "total": 5,
+      "next": "2",
+      "jobs": [
+        {"id": "j5", "file": "parts/bracket.gcode", "status": "inProgress", "start": "2026-12-01T07:00:00Z"},
+        {"id": "j4", "file": "parts/bracket.gcode", "status": "completed", "start": "2026-11-30T18:10:00Z", "end": "2026-11-30T19:41:00Z"}
+      ]
+    }
+  }
+}

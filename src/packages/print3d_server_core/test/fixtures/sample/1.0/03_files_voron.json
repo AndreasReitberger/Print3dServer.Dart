@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/api/files", "query": {"printer": "voron"}},
+  "response": {
+    "status": 200,
+    "body": [
+      {"path": "parts/bracket.gcode", "size": 482113, "modified": "2026-11-30T18:04:00Z"},
+      {"path": "benchy.gcode", "size": 2210442, "modified": "2026-11-02T09:12:00Z"}
+    ]
+  }
+}

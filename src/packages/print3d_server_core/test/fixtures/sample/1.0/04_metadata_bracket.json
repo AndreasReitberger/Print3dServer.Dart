@@ -1,0 +1,14 @@
+{
+  "request": {"method": "GET", "path": "/api/metadata", "query": {"path": "parts/bracket.gcode"}},
+  "response": {
+    "status": 200,
+    "body": {
+      "slicer": "PrusaSlicer",
+      "slicerVersion": "2.9.0",
+      "printTimeSeconds": 5421,
+      "layerHeight": 0.2,
+      "filament": [{"tool": 0, "lengthMm": 6231.5, "weightG": 18.6, "type": "PETG"}],
+      "thumbnails": [{"width": 300, "height": 300, "path": "parts/.thumbs/bracket-300x300.png"}]
+    }
+  }
+}
