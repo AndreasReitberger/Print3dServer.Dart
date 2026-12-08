@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/server/history/list", "query": {"limit": "2", "start": "2", "order": "desc"}},
+  "response": {"status": 200, "body": {"result": {"count": 5, "jobs": [
+    {"job_id": "00000D", "exists": false, "end_time": 1795000800.0, "filament_used": 812.4, "filename": "old/clip.gcode", "metadata": {}, "print_duration": 610.0, "status": "cancelled", "start_time": 1795000100.0, "total_duration": 700.0},
+    {"job_id": "00000C", "exists": true, "end_time": 1793620000.0, "filament_used": 5120.3, "filename": "benchy.gcode", "metadata": {"filament_type": "PLA"}, "print_duration": 5701.0, "status": "completed", "start_time": 1793614000.0, "total_duration": 5900.0}
+  ]}}}
+}

@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/server/info"},
+  "response": {"status": 200, "body": {"result": {
+    "klippy_connected": true, "klippy_state": "ready",
+    "components": ["database", "file_manager", "klippy_apis", "machine", "data_store", "shell_command", "proc_stats", "job_queue", "job_state", "history", "authorization", "announcements", "webcam", "extensions"],
+    "failed_components": [], "registered_directories": ["config", "logs", "gcodes", "config_examples", "docs"], "warnings": [],
+    "websocket_count": 2, "moonraker_version": "v0.9.3-12-gabcdef1", "missing_klippy_requirements": [],
+    "api_version": [1, 5, 0], "api_version_string": "1.5.0"
+  }}}
+}

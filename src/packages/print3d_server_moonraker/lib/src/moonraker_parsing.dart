@@ -1,0 +1,208 @@
+import 'package:print3d_server_core/print3d_server_core.dart';
+
+/// Id of the only printer of a Moonraker instance.
+const moonrakerPrinterId = 'default';
+
+/// Totals of the Moonraker job history (`/server/history/totals`).
+final class MoonrakerHistoryTotals {
+  /// Creates totals.
+  const new({
+    required this.totalJobs,
+    required this.totalTime,
+    required this.totalPrintTime,
+    required this.totalFilamentUsedMm,
+    this.longestJob,
+    this.longestPrint,
+  });
+
+  /// Parses `job_totals`.
+  factory fromJson(Map<String, dynamic> json) => MoonrakerHistoryTotals(
+    totalJobs: (json['total_jobs'] as num? ?? 0).toInt(),
+    totalTime: MoonrakerParsing.seconds(json['total_time']) ?? Duration.zero,
+    totalPrintTime:
+        MoonrakerParsing.seconds(json['total_print_time']) ?? Duration.zero,
+    totalFilamentUsedMm: (json['total_filament_used'] as num? ?? 0).toDouble(),
+    longestJob: MoonrakerParsing.seconds(json['longest_job']),
+    longestPrint: MoonrakerParsing.seconds(json['longest_print']),
+  );
+
+  /// Number of jobs.
+  final int totalJobs;
+
+  /// Wall-clock time of all jobs.
+  final Duration totalTime;
+
+  /// Printing time of all jobs.
+  final Duration totalPrintTime;
+
+  /// Filament used by all jobs in millimetres.
+  final double totalFilamentUsedMm;
+
+  /// Longest job.
+  final Duration? longestJob;
+
+  /// Longest print.
+  final Duration? longestPrint;
+}
+
+/// Parses Moonraker JSON into `print3d_server_core` models.
+///
+/// Casts throw a `TypeError` for unexpected shapes, which `guardRest` turns
+/// into a `badResponse` error.
+abstract final class MoonrakerParsing {
+  /// The `result` of a Moonraker response.
+  static T result<T>(Object? json) =>
+      (json! as Map<String, dynamic>)['result'] as T;
+
+  /// Files of `/server/files/list?root=gcodes`.
+  static List<RemoteFile> files(List<dynamic> json) => [
+    for (final f in json.cast<Map<String, dynamic>>()) file(f),
+  ];
+
+  /// One file entry (`path`, `modified`, `size`).
+  static RemoteFile file(Map<String, dynamic> json) {
+    final path = (json['path'] ?? json['filename']) as String;
+    final slash = path.lastIndexOf('/');
+    return RemoteFile(
+      path: path,
+      name: slash < 0 ? path : path.substring(slash + 1),
+      printerId: moonrakerPrinterId,
+      size: (json['size'] as num?)?.toInt(),
+      modified: unixDate(json['modified']),
+      group: slash < 0 ? null : path.substring(0, slash),
+    );
+  }
+
+  /// Slicer metadata of `/server/files/metadata`; [path] is the file path
+  /// used to resolve thumbnail paths.
+  static SlicedFileMetadata metadata(Map<String, dynamic> json, String path) {
+    final folder = path.contains('/')
+        ? '${path.substring(0, path.lastIndexOf('/'))}/'
+        : '';
+    final length = (json['filament_total'] as num?)?.toDouble();
+    final weight = (json['filament_weight_total'] as num?)?.toDouble();
+    final type = json['filament_type'] as String?;
+    return SlicedFileMetadata(
+      estimatedPrintTime: seconds(json['estimated_time']),
+      filament: [
+        if (length != null || weight != null)
+          FilamentUsage(
+            lengthMm: length,
+            weightG: weight,
+            type: type?.split(';').first,
+            name: (json['filament_name'] as String?)?.split(';').first,
+          ),
+      ],
+      slicer: json['slicer'] as String?,
+      slicerVersion: json['slicer_version'] as String?,
+      layerHeightMm: (json['layer_height'] as num?)?.toDouble(),
+      nozzleDiameterMm: (json['nozzle_diameter'] as num?)?.toDouble(),
+      objectHeightMm: (json['object_height'] as num?)?.toDouble(),
+      thumbnails: [
+        for (final t
+            in (json['thumbnails'] as List<dynamic>? ?? const [])
+                .cast<Map<String, dynamic>>())
+          Thumbnail(
+            width: (t['width'] as num).toInt(),
+            height: (t['height'] as num).toInt(),
+            path: 'server/files/gcodes/$folder${t['relative_path']}',
+          ),
+      ]..sort((a, b) => (a.width * a.height).compareTo(b.width * b.height)),
+    );
+  }
+
+  /// A job of `/server/history/list`.
+  static PrintJob job(Map<String, dynamic> json) {
+    final fileName = json['filename'] as String;
+    final metadata = json['metadata'] as Map<String, dynamic>?;
+    final used = (json['filament_used'] as num?)?.toDouble();
+    return PrintJob(
+      id: json['job_id'] as String,
+      fileName: fileName.split('/').last,
+      filePath: json['exists'] == false ? null : fileName,
+      printerId: moonrakerPrinterId,
+      status: jobStatus(json['status'] as String?),
+      startedAt: unixDate(json['start_time']),
+      endedAt: unixDate(json['end_time']),
+      printDuration: seconds(json['print_duration']),
+      totalDuration: seconds(json['total_duration']),
+      filament: [
+        if (used != null)
+          FilamentUsage(
+            lengthMm: used,
+            type: (metadata?['filament_type'] as String?)?.split(';').first,
+          ),
+      ],
+    );
+  }
+
+  /// Job status of the history.
+  static PrintJobStatus jobStatus(String? status) => switch (status) {
+    'completed' => PrintJobStatus.completed,
+    'cancelled' => PrintJobStatus.cancelled,
+    'in_progress' => PrintJobStatus.inProgress,
+    'error' ||
+    'klippy_shutdown' ||
+    'klippy_disconnect' ||
+    'interrupted' ||
+    'server_exit' => PrintJobStatus.failed,
+    _ => PrintJobStatus.unknown,
+  };
+
+  /// Printer state from `print_stats.state`.
+  static PrinterState printerState(String? state) => switch (state) {
+    'printing' => PrinterState.printing,
+    'paused' => PrinterState.paused,
+    'error' => PrinterState.error,
+    'standby' || 'complete' || 'cancelled' => PrinterState.idle,
+    _ => PrinterState.unknown,
+  };
+
+  /// Status from `/printer/objects/query` (`status` object).
+  static PrinterStatus status(Map<String, dynamic> status) {
+    final stats = status['print_stats'] as Map<String, dynamic>? ?? const {};
+    final display =
+        status['display_status'] as Map<String, dynamic>? ?? const {};
+    final state = printerState(stats['state'] as String?);
+    final active =
+        state == PrinterState.printing || state == PrinterState.paused;
+    final progress = (display['progress'] as num?)?.toDouble();
+    final printDuration = seconds(stats['print_duration']);
+    Duration? remaining;
+    if (active && progress != null && progress > 0 && printDuration != null) {
+      final total = printDuration.inMilliseconds / progress;
+      remaining = Duration(
+        milliseconds: (total - printDuration.inMilliseconds).round(),
+      );
+    }
+    final fileName = stats['filename'] as String?;
+    return PrinterStatus(
+      printerId: moonrakerPrinterId,
+      state: state,
+      fileName: active && fileName != null && fileName.isNotEmpty
+          ? fileName
+          : null,
+      progress: active ? progress?.clamp(0, 1).toDouble() : null,
+      printDuration: active ? printDuration : null,
+      remaining: remaining,
+      temperatures: [
+        for (final MapEntry(:key, :value) in status.entries)
+          if (value is Map<String, dynamic> && value['temperature'] is num)
+            Temperature(
+              sensor: key,
+              actual: (value['temperature'] as num).toDouble(),
+              target: (value['target'] as num?)?.toDouble(),
+            ),
+      ],
+    );
+  }
+
+  /// [value] seconds as [Duration].
+  static Duration? seconds(Object? value) =>
+      value is num ? Duration(milliseconds: (value * 1000).round()) : null;
+
+  /// Unix time in (fractional) seconds as UTC [DateTime].
+  static DateTime? unixDate(Object? value) => value is num
+      ? DateTime.fromMillisecondsSinceEpoch((value * 1000).round(), isUtc: true)
+      : null;
+}

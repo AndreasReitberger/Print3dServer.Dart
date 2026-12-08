@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/server/files/list", "query": {"root": "gcodes"}},
+  "response": {"status": 200, "body": {"result": [
+    {"path": "benchy.gcode", "modified": 1793610720.512, "size": 2210442, "permissions": "rw"},
+    {"path": "parts/bracket.gcode", "modified": 1796061840.0, "size": 482113, "permissions": "rw"}
+  ]}}
+}

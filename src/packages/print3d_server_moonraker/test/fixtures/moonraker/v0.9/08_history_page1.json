@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/server/history/list", "query": {"limit": "2", "start": "0", "order": "desc"}},
+  "response": {"status": 200, "body": {"result": {"count": 5, "jobs": [
+    {"job_id": "00000F", "exists": true, "end_time": null, "filament_used": 2614.9, "filename": "parts/bracket.gcode", "metadata": {"filament_type": "PETG", "estimated_time": 5421}, "print_duration": 2296.5, "status": "in_progress", "start_time": 1796062000.4, "total_duration": 2409.8},
+    {"job_id": "00000E", "exists": true, "end_time": 1796035260.0, "filament_used": 6228.1, "filename": "parts/bracket.gcode", "metadata": {"filament_type": "PETG"}, "print_duration": 5480.2, "status": "completed", "start_time": 1796029700.0, "total_duration": 5560.0}
+  ]}}}
+}

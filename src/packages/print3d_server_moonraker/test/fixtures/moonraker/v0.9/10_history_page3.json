@@ -1,0 +1,6 @@
+{
+  "request": {"method": "GET", "path": "/server/history/list", "query": {"limit": "2", "start": "4", "order": "desc"}},
+  "response": {"status": 200, "body": {"result": {"count": 5, "jobs": [
+    {"job_id": "00000B", "exists": true, "end_time": 1793611900.0, "filament_used": 320.0, "filename": "benchy.gcode", "metadata": {}, "print_duration": 300.0, "status": "klippy_shutdown", "start_time": 1793611500.0, "total_duration": 400.0}
+  ]}}}
+}
