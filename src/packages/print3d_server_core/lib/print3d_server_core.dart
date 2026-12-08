@@ -1,7 +1,12 @@
 /// Common interface, shared models and errors for 3D print server clients.
 ///
 /// The Dart counterpart of the C# `Print3dServer.Core`. Connector packages
-/// implement the interface for OctoPrint, Moonraker and Repetier-Server.
+/// implement `PrintServerClient` for OctoPrint, Moonraker and Repetier-Server.
 library;
 
+export 'src/connection.dart';
+export 'src/enums.dart';
+export 'src/exceptions.dart';
+export 'src/models.dart';
 export 'src/package_info.dart';
+export 'src/print_server_client.dart';
