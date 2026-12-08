@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/printer/api/prusa_mk4", "query": {"a": "listModels"}},
+  "response": {"status": 200, "body": {"data": [
+    {"analysed": 1, "created": 1796061840000, "extruderUsage": [6231.5], "filamentTotal": 6231.5, "group": "parts", "id": 12, "layer": 112, "length": 482113, "lines": 98211, "name": "bracket", "printTime": 5421.3, "printed": 2, "state": "stored", "volumeTotal": 14.98, "volumeUsage": [14.98]},
+    {"analysed": 1, "created": 1793610720000, "extruderUsage": [5120.3], "filamentTotal": 5120.3, "group": "#", "id": 7, "layer": 240, "length": 2210442, "lines": 412001, "name": "benchy", "printTime": 5732.4, "printed": 5, "state": "stored", "volumeTotal": 12.31, "volumeUsage": [12.31]}
+  ]}}
+}

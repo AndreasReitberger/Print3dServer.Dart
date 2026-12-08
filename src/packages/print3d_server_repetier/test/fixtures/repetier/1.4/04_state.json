@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/printer/api/prusa_mk4", "query": {"a": "stateList"}},
+  "response": {"status": 200, "body": {"prusa_mk4": {
+    "activeExtruder": 0, "debugLevel": 6, "doorOpen": false, "extruder": [{"error": 0, "output": 120.0, "tempRead": 214.6, "tempSet": 215.0}],
+    "fans": [{"on": true, "voltage": 255}], "firmware": "Prusa-Firmware-Buddy 6.1.3", "flowMultiply": 100,
+    "hasXHome": true, "hasYHome": true, "hasZHome": true,
+    "heatedBeds": [{"error": 0, "output": 80.0, "tempRead": 59.8, "tempSet": 60.0}], "heatedChambers": [],
+    "layer": 47, "numExtruder": 1, "powerOn": true, "sdcardMounted": false, "speedMultiply": 100, "x": 112.4, "y": 98.1, "z": 9.6
+  }}}
+}
