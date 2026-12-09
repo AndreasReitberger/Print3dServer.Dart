@@ -1,0 +1,6 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/storage"},
+  "response": {"status": 200, "body": {"storage_list": [
+    {"path": "/usb/", "name": "usb", "type": "USB", "read_only": false, "available": true, "free_space": 15003820032}
+  ]}}
+}

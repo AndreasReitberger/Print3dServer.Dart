@@ -9,6 +9,7 @@ library family: clients for 3D print servers behind one common interface.
 | `print3d_server_octoprint` | [`src/packages/print3d_server_octoprint`](src/packages/print3d_server_octoprint) | [OctoPrint](https://github.com/OctoPrint/OctoPrint) | [OctoPrintRestApiSharp](https://github.com/AndreasReitberger/OctoPrintRestApiSharp) |
 | `print3d_server_moonraker` | [`src/packages/print3d_server_moonraker`](src/packages/print3d_server_moonraker) | [Moonraker](https://github.com/Arksine/moonraker) (Klipper, Mainsail, Fluidd) | [KlipperRestApiSharp](https://github.com/AndreasReitberger/KlipperRestApiSharp) |
 | `print3d_server_repetier` | [`src/packages/print3d_server_repetier`](src/packages/print3d_server_repetier) | [Repetier-Server](https://github.com/repetier/Repetier-Server) | [RepetierServerSharpApi](https://github.com/AndreasReitberger/RepetierServerSharpApi) |
+| `print3d_server_prusalink` | [`src/packages/print3d_server_prusalink`](src/packages/print3d_server_prusalink) | [PrusaLink](https://github.com/prusa3d/Prusa-Link-Web) (Original Prusa MK4, MK3.9, XL, MINI, CORE One) | - |
 
 All packages build on [RestApiClient.Dart](https://github.com/AndreasReitberger/RestApiClient.Dart) (`ar_rest_api_client`).
 
@@ -103,3 +104,9 @@ To record fixtures from your own server:
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
+
+### Prusa printers
+
+`print3d_server_prusalink` talks to PrusaLink, the local API (`/api/v1`) of Original Prusa printers with Buddy firmware. Use `PrintServerAuthKind.login` with the user name (`maker` unless changed) and the password shown on the printer under Settings > Network > PrusaLink; the connector answers with HTTP Digest auth. PrusaLink keeps no job history and has no WebSocket, so `watch()` polls `/api/v1/status` (`pollInterval`, 2 seconds by default). Control covers start, pause, resume, cancel, upload and camera snapshots; G-code, temperature and fan calls throw `unsupported`.
+
+Prusa Connect (the cloud service) is not supported: its mobile API is marked deprecated and is not publicly documented, and login only works with the OAuth client ids of Prusa's own apps. The Connect camera API only lets a camera upload snapshots. Printers with PrusaLink enabled can be reached on the local network instead.

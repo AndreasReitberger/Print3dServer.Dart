@@ -1,0 +1,6 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/cameras"},
+  "response": {"status": 200, "body": {"camera_list": [
+    {"camera_id": "cam0000000001", "config": {"name": "Buddy3D Camera", "resolution": "1920x1080"}, "connected": true, "detected": true, "stored": true, "linked": false}
+  ]}}
+}

@@ -1,0 +1,30 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/files/usb/PARTS/BRACKE~1.BGC"},
+  "response": {"status": 200, "body": {
+    "name": "BRACKE~1.BGC", "display_name": "bracket_0.4n_0.2mm_PLA_MK4_1h8m.bgcode", "type": "PRINT_FILE",
+    "ro": false, "read_only": false, "size": 1352045, "m_timestamp": 1764940000,
+    "refs": {
+      "icon": "/thumb/s/usb/PARTS/BRACKE~1.BGC",
+      "thumbnail": "/thumb/l/usb/PARTS/BRACKE~1.BGC",
+      "download": "/usb/PARTS/BRACKE~1.BGC"
+    },
+    "meta": {
+      "estimated printing time (normal mode)": "1h 8m 12s",
+      "estimated_print_time": 4092,
+      "filament_type": "PLA",
+      "filament used [mm]": 9562.33,
+      "filament used [g]": 28.52,
+      "filament used [cm3]": 23.0,
+      "layer_height": 0.2,
+      "nozzle_diameter": 0.4,
+      "max_layer_z": 24.2,
+      "temperature": 215,
+      "bed_temperature": 60,
+      "fill_density": "15%",
+      "printer_model": "MK4",
+      "support_material": 0,
+      "ironing": 0,
+      "brim_width": 0
+    }
+  }}
+}

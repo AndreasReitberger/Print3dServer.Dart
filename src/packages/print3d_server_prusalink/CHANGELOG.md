@@ -1,0 +1,12 @@
+## 0.0.1
+
+- `PrusaLinkClient` for the PrusaLink API `/api/v1` (Buddy firmware):
+  HTTP Digest login (`maker` and the printer password) or `X-Api-Key`,
+  server info, the printer, files of all storages with slicer metadata and
+  thumbnails, download, status (temperatures, progress, times) and live
+  status by polling (PrusaLink has no WebSocket).
+- `PrintServerControl`: start, pause, resume, cancel, upload (PUT, with
+  optional start) and cameras with `snapshot`. PrusaLink has no G-code,
+  temperature or fan endpoints; those calls throw `unsupported`.
+- PrusaLink keeps no job history, so `jobHistory` is not offered.
+- Contract tests with anonymised fixtures of PrusaLink 2.1 (MK4).

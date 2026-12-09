@@ -1,0 +1,4 @@
+{
+  "request": {"method": "GET", "path": "/usb/PARTS/BRACKE~1.BGC"},
+  "response": {"status": 200, "headers": {"content-type": "application/octet-stream"}, "body": "GCDE\u0001\u0000\u0000\u0000"}
+}
