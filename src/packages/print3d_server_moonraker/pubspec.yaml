@@ -15,7 +15,7 @@ dependencies:
       path: src
       ref: main
   http: ^1.6.0
-  print3d_server_core: ^0.0.6
+  print3d_server_core: ^0.0.7
 
 dev_dependencies:
   async: ^2.13.0

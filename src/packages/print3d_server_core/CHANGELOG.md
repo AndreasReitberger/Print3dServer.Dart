@@ -1,3 +1,7 @@
+## 0.0.7
+
+- `PrintServerType.prusaLink` for the PrusaLink connector.
+
 ## 0.0.6
 
 - `PrintServerControl` (optional interface, capability `control`):

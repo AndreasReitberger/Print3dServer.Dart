@@ -1,0 +1,12 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/status"},
+  "response": {"status": 200, "body": {
+    "storage": {"path": "/usb/", "name": "usb", "read_only": false},
+    "printer": {
+      "state": "PRINTING", "temp_bed": 59.8, "target_bed": 60.0, "temp_nozzle": 214.7, "target_nozzle": 215.0,
+      "axis_z": 2.4, "flow": 100, "speed": 100, "fan_hotend": 4521, "fan_print": 3120,
+      "status_connect": {"ok": true, "message": "OK"}
+    },
+    "job": {"id": 342, "progress": 37.0, "time_remaining": 2580, "time_printing": 1512}
+  }}
+}

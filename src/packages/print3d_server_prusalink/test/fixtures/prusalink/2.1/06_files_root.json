@@ -1,0 +1,19 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/files/usb/"},
+  "response": {"status": 200, "body": {
+    "type": "FOLDER", "ro": false, "read_only": false, "name": "usb", "display_name": "usb", "m_timestamp": 1764940100,
+    "children": [
+      {"name": "PARTS", "display_name": "parts", "type": "FOLDER", "ro": false, "read_only": false, "m_timestamp": 1764939000},
+      {
+        "name": "BENCHY~1.BGC", "display_name": "benchy_0.4n_0.2mm_PLA_MK4_42m.bgcode", "type": "PRINT_FILE",
+        "ro": false, "read_only": false, "size": 812334, "m_timestamp": 1764930000,
+        "refs": {
+          "icon": "/thumb/s/usb/BENCHY~1.BGC",
+          "thumbnail": "/thumb/l/usb/BENCHY~1.BGC",
+          "download": "/usb/BENCHY~1.BGC"
+        }
+      },
+      {"name": "FIRMWA~1.BBF", "display_name": "MK4_firmware_6.2.0.bbf", "type": "FIRMWARE", "ro": false, "read_only": false, "size": 1823311, "m_timestamp": 1764000000}
+    ]
+  }}
+}

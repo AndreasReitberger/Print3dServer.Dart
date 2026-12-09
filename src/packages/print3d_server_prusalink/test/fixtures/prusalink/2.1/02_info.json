@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/info"},
+  "response": {"status": 200, "body": {
+    "nozzle_diameter": 0.4, "mmu": false, "serial": "10000-0000000000000000",
+    "hostname": "prusa-mk4", "min_extrusion_temp": 170, "name": "Workshop MK4"
+  }}
+}

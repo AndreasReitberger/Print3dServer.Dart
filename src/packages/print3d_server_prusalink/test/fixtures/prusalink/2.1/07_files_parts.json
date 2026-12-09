@@ -1,0 +1,17 @@
+{
+  "request": {"method": "GET", "path": "/api/v1/files/usb/PARTS/"},
+  "response": {"status": 200, "body": {
+    "type": "FOLDER", "ro": false, "read_only": false, "name": "PARTS", "display_name": "parts", "m_timestamp": 1764939000,
+    "children": [
+      {
+        "name": "BRACKE~1.BGC", "display_name": "bracket_0.4n_0.2mm_PLA_MK4_1h8m.bgcode", "type": "PRINT_FILE",
+        "ro": false, "read_only": false, "size": 1352045, "m_timestamp": 1764940000,
+        "refs": {
+          "icon": "/thumb/s/usb/PARTS/BRACKE~1.BGC",
+          "thumbnail": "/thumb/l/usb/PARTS/BRACKE~1.BGC",
+          "download": "/usb/PARTS/BRACKE~1.BGC"
+        }
+      }
+    ]
+  }}
+}

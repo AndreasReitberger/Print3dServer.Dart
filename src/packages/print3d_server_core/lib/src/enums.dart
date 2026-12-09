@@ -8,6 +8,10 @@ enum PrintServerType {
 
   /// Repetier-Server (https://www.repetier-server.com).
   repetier,
+
+  /// PrusaLink, the local API of Original Prusa printers
+  /// (https://github.com/prusa3d/Prusa-Link-Web).
+  prusaLink,
 }
 
 /// Features a connector can offer, see `PrintServerClient.capabilities`.
