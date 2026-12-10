@@ -1,3 +1,8 @@
+## 0.0.8
+
+- Allow `test` 1.32 (`test_api` 0.7.14) so Flutter apps can depend on the
+  core: `flutter_test` pins that `test_api` version.
+
 ## 0.0.7
 
 - `PrintServerType.prusaLink` for the PrusaLink connector.
