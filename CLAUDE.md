@@ -1,9 +1,10 @@
 # Notes for Claude
 
 - Pub workspace in `src/` (root `src/pubspec.yaml`), packages in
-  `src/packages/`: `print3d_server_core` (interface, models, errors, contract
-  tests) and one package per server (`print3d_server_octoprint`,
-  `print3d_server_moonraker`, `print3d_server_repetier`). Run `dart pub get`,
+  `src/packages/`: `print3d_server_core` (interface, models, errors),
+  `print3d_server_contract` (shared contract tests) and one package per
+  server (`print3d_server_octoprint`, `print3d_server_moonraker`,
+  `print3d_server_repetier`, `print3d_server_prusalink`). Run `dart pub get`,
   `dart format .` and `dart analyze --fatal-infos` in `src/`, `dart test` in
   each package. CI checks formatting, so format after every edit.
 - The repository root holds only README, LICENSE, CLAUDE.md, `.github/` and
@@ -15,7 +16,8 @@
   history, status, live status). Printer control is an optional capability.
   Do not port the large stateful C# `IPrint3dServerClient` 1:1.
 - Every connector runs the shared contract test suite from
-  `print3d_server_core` against recorded, anonymised fixtures
+  `print3d_server_contract` (dev dependency; the core must not depend on
+  `package:test`, apps would get it at runtime) against recorded, anonymised fixtures
   (`test/fixtures/<version>/`). Never commit real API keys, tokens or host names.
 - Reference implementations (C#):
   https://github.com/AndreasReitberger/Print3dServer.Core,

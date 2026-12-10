@@ -1,3 +1,8 @@
+## 0.0.2
+
+- Requires `print3d_server_core` 0.0.9; the contract tests come from the
+  new dev dependency `print3d_server_contract`.
+
 ## 0.0.1
 
 - `PrusaLinkClient` for the PrusaLink API `/api/v1` (Buddy firmware):

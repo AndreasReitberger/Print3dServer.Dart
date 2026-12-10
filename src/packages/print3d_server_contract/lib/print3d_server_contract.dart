@@ -2,8 +2,8 @@
 ///
 /// Every connector runs `runPrintServerContract` against its recorded,
 /// anonymised fixtures, so that all servers behave the same for the app.
-/// This library depends on `package:test`; import it from tests only.
+/// Use this package as a dev dependency: it depends on `package:test`.
 library;
 
-export 'src/contract/contract_suite.dart';
-export 'src/contract/matchers.dart';
+export 'src/contract_suite.dart';
+export 'src/matchers.dart';

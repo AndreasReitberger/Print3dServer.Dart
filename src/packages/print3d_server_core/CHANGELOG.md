@@ -1,3 +1,9 @@
+## 0.0.9
+
+- **Breaking:** the contract test suite moved to the new package
+  `print3d_server_contract`; `package:print3d_server_core/contract.dart` is
+  gone and the core no longer depends on `package:test`.
+
 ## 0.0.8
 
 - Allow `test` 1.32 (`test_api` 0.7.14) so Flutter apps can depend on the

@@ -6,6 +6,7 @@ environment:
 
 workspace:
   - packages/print3d_server_core
+  - packages/print3d_server_contract
   - packages/print3d_server_octoprint
   - packages/print3d_server_moonraker
   - packages/print3d_server_repetier

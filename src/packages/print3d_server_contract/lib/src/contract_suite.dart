@@ -5,13 +5,8 @@ import 'package:ar_rest_api_client/ar_rest_api_client.dart';
 import 'package:ar_rest_api_client/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:print3d_server_core/src/connection.dart';
-import 'package:print3d_server_core/src/contract/matchers.dart';
-import 'package:print3d_server_core/src/control.dart';
-import 'package:print3d_server_core/src/enums.dart';
-import 'package:print3d_server_core/src/exceptions.dart';
-import 'package:print3d_server_core/src/models.dart';
-import 'package:print3d_server_core/src/print_server_client.dart';
+import 'package:print3d_server_contract/src/matchers.dart';
+import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:test/test.dart';
 
 /// Secrets the suite hands to connectors. No error message may contain

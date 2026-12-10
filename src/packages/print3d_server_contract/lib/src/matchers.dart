@@ -1,5 +1,4 @@
-import 'package:print3d_server_core/src/enums.dart';
-import 'package:print3d_server_core/src/exceptions.dart';
+import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:test/test.dart';
 
 /// Matches a [PrintServerException] of [kind].

@@ -5,7 +5,7 @@ import 'package:ar_rest_api_client/testing.dart';
 import 'package:async/async.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:print3d_server_core/contract.dart';
+import 'package:print3d_server_contract/print3d_server_contract.dart';
 import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_octoprint/print3d_server_octoprint.dart';
 import 'package:test/test.dart';
