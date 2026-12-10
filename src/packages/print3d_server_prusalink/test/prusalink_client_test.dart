@@ -6,7 +6,7 @@ import 'package:ar_rest_api_client/ar_rest_api_client.dart'
 import 'package:ar_rest_api_client/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:print3d_server_core/contract.dart';
+import 'package:print3d_server_contract/print3d_server_contract.dart';
 import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_prusalink/print3d_server_prusalink.dart';
 import 'package:print3d_server_prusalink/src/prusalink_parsing.dart';

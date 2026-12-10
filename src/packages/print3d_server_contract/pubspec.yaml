@@ -1,0 +1,23 @@
+name: print3d_server_contract
+description: "Shared contract test suite for print3d_server_core connectors (OctoPrint, Moonraker, Repetier-Server, PrusaLink)."
+version: 0.0.1
+repository: https://github.com/AndreasReitberger/Print3dServer.Dart
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  ar_rest_api_client:
+    git:
+      url: https://github.com/AndreasReitberger/RestApiClient.Dart.git
+      path: src
+      ref: main
+  http: ^1.6.0
+  print3d_server_core: ^0.0.9
+  # 1.32 keeps the suite usable next to flutter_test (test_api 0.7.14).
+  test: ^1.32.0
+
+dev_dependencies:
+  very_good_analysis: ^11.1.0

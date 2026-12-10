@@ -5,7 +5,8 @@ library family: clients for 3D print servers behind one common interface.
 
 | Package | Path | Server | C# counterpart |
 | --- | --- | --- | --- |
-| `print3d_server_core` | [`src/packages/print3d_server_core`](src/packages/print3d_server_core) | Interface, models, errors, contract tests | [Print3dServer.Core](https://github.com/AndreasReitberger/Print3dServer.Core) |
+| `print3d_server_core` | [`src/packages/print3d_server_core`](src/packages/print3d_server_core) | Interface, models, errors | [Print3dServer.Core](https://github.com/AndreasReitberger/Print3dServer.Core) |
+| `print3d_server_contract` | [`src/packages/print3d_server_contract`](src/packages/print3d_server_contract) | Shared contract test suite (dev dependency of every connector) | |
 | `print3d_server_octoprint` | [`src/packages/print3d_server_octoprint`](src/packages/print3d_server_octoprint) | [OctoPrint](https://github.com/OctoPrint/OctoPrint) | [OctoPrintRestApiSharp](https://github.com/AndreasReitberger/OctoPrintRestApiSharp) |
 | `print3d_server_moonraker` | [`src/packages/print3d_server_moonraker`](src/packages/print3d_server_moonraker) | [Moonraker](https://github.com/Arksine/moonraker) (Klipper, Mainsail, Fluidd) | [KlipperRestApiSharp](https://github.com/AndreasReitberger/KlipperRestApiSharp) |
 | `print3d_server_repetier` | [`src/packages/print3d_server_repetier`](src/packages/print3d_server_repetier) | [Repetier-Server](https://github.com/repetier/Repetier-Server) | [RepetierServerSharpApi](https://github.com/AndreasReitberger/RepetierServerSharpApi) |
@@ -69,10 +70,10 @@ if (client case final PrintServerControl control
 
 ### Contract tests and fixtures
 
-Every connector runs the shared suite from `package:print3d_server_core/contract.dart` against recorded responses of real servers:
+Every connector runs the shared suite from `package:print3d_server_contract/print3d_server_contract.dart` (a dev dependency, so apps do not get `package:test`) against recorded responses of real servers:
 
 ```dart
-import 'package:print3d_server_core/contract.dart';
+import 'package:print3d_server_contract/print3d_server_contract.dart';
 import 'package:print3d_server_core/print3d_server_core.dart';
 
 void main() {

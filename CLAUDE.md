@@ -15,7 +15,8 @@
   history, status, live status). Printer control is an optional capability.
   Do not port the large stateful C# `IPrint3dServerClient` 1:1.
 - Every connector runs the shared contract test suite from
-  `print3d_server_core` against recorded, anonymised fixtures
+  `print3d_server_contract` (dev dependency; the core must not depend on
+  `package:test`, apps would get it at runtime) against recorded, anonymised fixtures
   (`test/fixtures/<version>/`). Never commit real API keys, tokens or host names.
 - Reference implementations (C#):
   https://github.com/AndreasReitberger/Print3dServer.Core,
