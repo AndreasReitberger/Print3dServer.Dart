@@ -1,6 +1,6 @@
 name: print3d_server_core
 description: "Common interface, models, errors and contract tests for 3D print server clients (OctoPrint, Moonraker, Repetier-Server, PrusaLink)."
-version: 0.0.7
+version: 0.0.8
 repository: https://github.com/AndreasReitberger/Print3dServer.Dart
 publish_to: none
 resolution: workspace
@@ -16,7 +16,7 @@ dependencies:
       ref: main
   http: ^1.6.0
   # Used by the contract suite (package:print3d_server_core/contract.dart).
-  test: ^1.33.0
+  test: ^1.32.0
 
 dev_dependencies:
   very_good_analysis: ^11.1.0
