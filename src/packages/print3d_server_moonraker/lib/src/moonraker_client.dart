@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:ar_rest_api_client/ar_rest_api_client.dart'
@@ -6,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
+import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
 
 /// Moonraker connector (Klipper with Mainsail or Fluidd).
@@ -246,93 +248,84 @@ final class MoonrakerClient implements PrintServerControl {
     return MoonrakerParsing.status(status);
   });
 
-  /// Live status over the JSON-RPC WebSocket (`/websocket`).
+  /// A persistent JSON-RPC session over `/websocket` for subscriptions,
+  /// notifications and calls; see [MoonrakerSession].
   ///
-  /// Identifies the connection (API key or access token), subscribes to
-  /// the status objects and merges `notify_status_update` changes. While
-  /// Klipper is not connected the stream reports `offline`. The socket
-  /// is open only while the stream is listened to.
-  @override
-  Stream<PrinterStatus> watch({String? printerId}) {
-    final state = <String, Map<String, dynamic>>{};
-    var klippyReady = false;
+  /// The session uses the authentication, certificate pinning and
+  /// WebSocket connector of this client. Call [MoonrakerSession.connect]
+  /// to open it and [MoonrakerSession.close] when done; closing the client
+  /// does not close sessions.
+  MoonrakerSession session({
+    ReconnectPolicy? reconnect,
+    Duration callTimeout = const Duration(seconds: 30),
+  }) {
     final auth = _rest.auth;
-    Map<String, Object?> subscribe() => {
-      'jsonrpc': '2.0',
-      'method': 'printer.objects.subscribe',
-      'params': {
-        'objects': {for (final o in _statusObjects) o: null},
-      },
-      'id': _subscribeId,
-    };
-    PrinterStatus offline() => const PrinterStatus(
-      printerId: moonrakerPrinterId,
-      state: PrinterState.offline,
-    );
-    return webSocketStream(
-      open: () async => RestWebSocket(
+    return MoonrakerSession(
+      openSocket: () => RestWebSocket(
         uri: webSocketUri(connection.baseUri, 'websocket'),
         auth: auth,
         connector: _connector,
-        commandsOnConnect: () => [
-          {
-            'jsonrpc': '2.0',
-            'method': 'server.connection.identify',
-            'params': {
-              'client_name': packageName,
-              'version': packageVersion,
-              'type': 'other',
-              'url': 'https://github.com/AndreasReitberger/Print3dServer.Dart',
-              'api_key': ?_apiKey,
-              'access_token': ?(auth is TokenRefreshAuth
-                  ? auth.tokens?.accessToken
-                  : null),
-            },
-            'id': _identifyId,
-          },
-          subscribe(),
-        ],
+        reconnect: reconnect,
+        certificateSha256: connection.pinnedCertificateSha256,
       ),
-      decode: (json, socket) {
-        if (json is! Map<String, dynamic>) return const [];
-        switch (json) {
-          case {'id': _subscribeId, 'result': final Map<String, dynamic> r}:
-            klippyReady = true;
-            state.clear();
-            MoonrakerParsing.mergeStatus(state, r['status']);
-            return [MoonrakerParsing.status(state)];
-          case {'id': _subscribeId, 'error': _}:
-            klippyReady = false;
-            return [offline()];
-          case {'id': _identifyId, 'error': final Object? error}:
-            throw PrintServerException(
-              PrintServerErrorKind.unauthorized,
-              message: 'Moonraker rejected the WebSocket identification',
-              cause: error,
-            );
-          case {
-                'method': 'notify_status_update',
-                'params': [final Object? changes, ...],
-              }
-              when klippyReady:
-            MoonrakerParsing.mergeStatus(state, changes);
-            return [MoonrakerParsing.status(state)];
-          case {'method': 'notify_klippy_ready'}:
-            socket.send(subscribe());
-            return const [];
-          case {
-            'method': 'notify_klippy_disconnected' || 'notify_klippy_shutdown',
-          }:
-            klippyReady = false;
-            return [offline()];
-        }
-        return const [];
-      },
+      apiKey: _apiKey,
+      auth: auth,
+      callTimeout: callTimeout,
     );
   }
 
-  static const _identifyId = 1;
-  static const _subscribeId = 2;
+  /// Live status over a [session] that is open while the stream is
+  /// listened to.
+  ///
+  /// Subscribes to the status objects and merges `notify_status_update`
+  /// changes. While Klipper is not connected the stream reports
+  /// `offline`. After a reconnect the status is read again.
+  @override
+  Stream<PrinterStatus> watch({String? printerId}) {
+    late final StreamController<PrinterStatus> controller;
+    MoonrakerSession? current;
+
+    void fail(Object error, [StackTrace? stackTrace]) {
+      if (!controller.isClosed) controller.addError(error, stackTrace);
+    }
+
+    Future<void> start() async {
+      final session = current = this.session();
+      session.status.listen(
+        (status) {
+          if (controller.isClosed) return;
+          controller.add(
+            status.klippyReady
+                ? MoonrakerParsing.status(status.objects)
+                : const PrinterStatus(
+                    printerId: moonrakerPrinterId,
+                    state: PrinterState.offline,
+                  ),
+          );
+        },
+        onError: fail,
+        onDone: () {
+          if (!controller.isClosed) unawaited(controller.close());
+        },
+      );
+      try {
+        await session.connect();
+        await session.subscribe({for (final o in _statusObjects) o: null});
+      } on PrintServerException catch (error, stackTrace) {
+        if (session.state == MoonrakerSessionState.closed) {
+          fail(error, stackTrace);
+          if (!controller.isClosed) await controller.close();
+        }
+        // Otherwise the session reconnects and subscribes again.
+      }
+    }
+
+    controller = StreamController<PrinterStatus>(
+      onListen: () => unawaited(start()),
+      onCancel: () async => await current?.close(),
+    );
+    return controller.stream;
+  }
 
   Future<void> _post(String path, [Map<String, Object?>? body]) async {
     (await _rest.post(

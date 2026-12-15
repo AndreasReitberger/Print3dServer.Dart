@@ -5,4 +5,5 @@ library;
 export 'src/moonraker_client.dart';
 export 'src/moonraker_parsing.dart'
     show MoonrakerHistoryTotals, moonrakerPrinterId;
+export 'src/moonraker_session.dart';
 export 'src/package_info.dart';
