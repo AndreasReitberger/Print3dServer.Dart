@@ -33,10 +33,13 @@ void main() {
     webSocketConnector: server.connect,
   );
 
-  Map<String, Object?> subscribeResult(Map<String, Object?> status) => {
+  Map<String, Object?> subscribeResult(
+    FakeWebSocketConnection socket,
+    Map<String, Object?> status,
+  ) => {
     'jsonrpc': '2.0',
     'result': {'eventtime': 1.0, 'status': status},
-    'id': 2,
+    'id': _lastId(socket, 'printer.objects.subscribe'),
   };
 
   Map<String, Object?> update(Map<String, Object?> changes) => {
@@ -61,9 +64,15 @@ void main() {
     final [identify, subscribe] = socket.sentJson;
     expect(identify, containsPair('method', 'server.connection.identify'));
     expect(subscribe, containsPair('method', 'printer.objects.subscribe'));
+    expect(
+      ((subscribe! as Map<String, dynamic>)['params']
+              as Map<String, dynamic>)['objects']
+          as Map<String, dynamic>,
+      containsPair('print_stats', null),
+    );
 
     socket.push(
-      subscribeResult({
+      subscribeResult(socket, {
         'print_stats': {
           'state': 'printing',
           'filename': 'benchy.gcode',
@@ -104,15 +113,20 @@ void main() {
     socket.push({
       'jsonrpc': '2.0',
       'error': {'code': 503, 'message': 'Klippy Host not connected'},
-      'id': 2,
+      'id': _lastId(socket, 'printer.objects.subscribe'),
     });
     expect((await statuses.next).state, PrinterState.offline);
 
+    final sentBefore = socket.sent.length;
     socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_ready'});
     await pumpEventQueue();
-    expect(socket.sentJson.last, containsPair('id', 2));
+    expect(socket.sent, hasLength(sentBefore + 1));
+    expect(
+      socket.sentJson.last,
+      containsPair('method', 'printer.objects.subscribe'),
+    );
     socket.push(
-      subscribeResult({
+      subscribeResult(socket, {
         'print_stats': {'state': 'standby'},
       }),
     );
@@ -163,7 +177,7 @@ void main() {
     socket.push('not json');
     await expectLater(statuses.next, throwsA(isA<PrintServerException>()));
     socket.push(
-      subscribeResult({
+      subscribeResult(socket, {
         'print_stats': {'state': 'standby'},
       }),
     );
@@ -172,7 +186,8 @@ void main() {
   });
 }
 
-/// Starts listening to [statuses] and waits for the socket.
+/// Starts listening to [statuses], waits for the socket and answers the
+/// identification.
 Future<FakeWebSocketConnection> _connect(
   FakeWebSocketServer server,
   StreamQueue<Object?> statuses,
@@ -181,5 +196,19 @@ Future<FakeWebSocketConnection> _connect(
   unawaited(statuses.peek.then((_) {}, onError: (_) {}));
   final socket = await connected;
   await pumpEventQueue();
+  socket.push({
+    'jsonrpc': '2.0',
+    'result': {'connection_id': 1},
+    'id': _lastId(socket, 'server.connection.identify'),
+  });
+  await pumpEventQueue();
   return socket;
 }
+
+/// Id of the last request for [method] that the client sent.
+int _lastId(FakeWebSocketConnection socket, String method) =>
+    (socket.sentJson.lastWhere(
+              (m) => (m! as Map<String, dynamic>)['method'] == method,
+            )!
+            as Map<String, dynamic>)['id']
+        as int;

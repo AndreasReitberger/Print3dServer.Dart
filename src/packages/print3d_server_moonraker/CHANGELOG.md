@@ -1,3 +1,17 @@
+## 0.0.6
+
+- `MoonrakerSession` (`MoonrakerClient.session()`): one persistent JSON-RPC
+  connection over `/websocket` for calls (`call`), printer object
+  subscriptions with merged status (`subscribe`, `status`) and all
+  `notify_*` messages (`notifications`). Identifies with the API key or
+  access token (logs in first and refreshes a rejected token once for
+  `login` connections), fails pending calls when the connection is lost,
+  and identifies and subscribes again after a reconnect, so `status`
+  receives a fresh snapshot. Uses the pinned certificate of the
+  connection.
+- `watch()` runs on a `MoonrakerSession`: the identification is awaited
+  before subscribing, and the status is read again after a reconnect.
+
 ## 0.0.5
 
 - Requires `print3d_server_core` 0.0.9; the contract tests come from the
