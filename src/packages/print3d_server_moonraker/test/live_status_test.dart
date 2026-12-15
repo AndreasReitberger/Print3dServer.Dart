@@ -61,8 +61,9 @@ void main() {
     final statuses = StreamQueue(stream);
     final socket = await _connect(server, statuses);
     expect(socket.uri.toString(), 'wss://printer.local/moonraker/websocket');
-    final [identify, subscribe] = socket.sentJson;
+    final [identify, list, subscribe] = socket.sentJson;
     expect(identify, containsPair('method', 'server.connection.identify'));
+    expect(list, containsPair('method', 'printer.objects.list'));
     expect(subscribe, containsPair('method', 'printer.objects.subscribe'));
     expect(
       ((subscribe! as Map<String, dynamic>)['params']
@@ -117,13 +118,15 @@ void main() {
     });
     expect((await statuses.next).state, PrinterState.offline);
 
-    final sentBefore = socket.sent.length;
     socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_ready'});
     await pumpEventQueue();
-    expect(socket.sent, hasLength(sentBefore + 1));
+    _answerList(socket, ['print_stats', 'extruder', 'heater_generic chamber']);
+    await pumpEventQueue();
+    final resubscribe = socket.sentJson.last! as Map<String, dynamic>;
+    expect(resubscribe['method'], 'printer.objects.subscribe');
     expect(
-      socket.sentJson.last,
-      containsPair('method', 'printer.objects.subscribe'),
+      (resubscribe['params'] as Map<String, dynamic>)['objects'],
+      containsPair('heater_generic chamber', null),
     );
     socket.push(
       subscribeResult(socket, {
@@ -202,8 +205,25 @@ Future<FakeWebSocketConnection> _connect(
     'id': _lastId(socket, 'server.connection.identify'),
   });
   await pumpEventQueue();
+  _answerList(socket, [
+    'webhooks',
+    'print_stats',
+    'display_status',
+    'extruder',
+    'heater_bed',
+    'fan',
+  ]);
+  await pumpEventQueue();
   return socket;
 }
+
+/// Answers the last `printer.objects.list` request with [objects].
+void _answerList(FakeWebSocketConnection socket, List<String> objects) =>
+    socket.push({
+      'jsonrpc': '2.0',
+      'result': {'objects': objects},
+      'id': _lastId(socket, 'printer.objects.list'),
+    });
 
 /// Id of the last request for [method] that the client sent.
 int _lastId(FakeWebSocketConnection socket, String method) =>
