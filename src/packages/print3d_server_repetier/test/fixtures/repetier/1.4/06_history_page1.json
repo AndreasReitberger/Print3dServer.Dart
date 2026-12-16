@@ -1,0 +1,55 @@
+{
+ "request": {
+  "method": "POST",
+  "path": "/printer/api/prusa_mk4",
+  "query": {
+   "a": "historyList",
+   "data": "{\"allPrinter\":true,\"limit\":2,\"page\":0,\"slug\":\"prusa_mk4\",\"start\":0,\"uuid\":\"\"}"
+  }
+ },
+ "response": {
+  "status": 200,
+  "body": {
+   "list": [
+    {
+     "computedTime": 5421.3,
+     "costs": 0.84,
+     "endTime": 0,
+     "filament": 2614.9,
+     "filename": "bracket.gcode",
+     "id": 31,
+     "month": 12,
+     "notes": "",
+     "pauseTime": 0,
+     "printerName": "Prusa MK4",
+     "printerSlug": "prusa_mk4",
+     "printerUUID": "00000000-0000-4000-8000-000000000001",
+     "report": "",
+     "startTime": 1796062000.4,
+     "status": 0,
+     "username": "demo",
+     "year": 2026
+    },
+    {
+     "computedTime": 5421.3,
+     "costs": 1.97,
+     "endTime": 1796035260.0,
+     "filament": 6228.1,
+     "filename": "bracket.gcode",
+     "id": 30,
+     "month": 12,
+     "notes": "second batch",
+     "pauseTime": 120.0,
+     "printerName": "Prusa MK4",
+     "printerSlug": "prusa_mk4",
+     "printerUUID": "00000000-0000-4000-8000-000000000001",
+     "report": "report_30.pdf",
+     "startTime": 1796029600.0,
+     "status": 1,
+     "username": "demo",
+     "year": 2026
+    }
+   ]
+  }
+ }
+}

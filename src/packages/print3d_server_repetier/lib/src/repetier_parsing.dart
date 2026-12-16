@@ -1,6 +1,7 @@
 import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
+import 'package:print3d_server_repetier/src/repetier_history.dart';
 
 /// Parses Repetier-Server JSON into `print3d_server_core` models.
 ///
@@ -293,6 +294,83 @@ abstract final class RepetierParsing {
         ?read(i == 0 ? 'chamber' : 'chamber$i', chambers[i]),
     ];
   }
+
+  /// A `historyList` entry.
+  static RepetierHistoryEntry historyEntry(Map<String, dynamic> json) {
+    final start = _unixSeconds(json['startTime']);
+    final end = _unixSeconds(json['endTime']);
+    final pause = (json['pauseTime'] as num?)?.toDouble();
+    final code = (json['status'] as num?)?.toInt() ?? -1;
+    final filament = (json['filament'] as num?)?.toDouble();
+    final total = start != null && end != null ? end.difference(start) : null;
+    final pauseTime = pause == null || pause <= 0 ? null : _seconds(pause);
+    String? text(String key) => switch (json[key]) {
+      final String value when value.isNotEmpty => value,
+      _ => null,
+    };
+    final computed = (json['computedTime'] as num?)?.toDouble();
+    return RepetierHistoryEntry(
+      job: PrintJob(
+        id: '${json['id']}',
+        fileName: json['filename'] as String? ?? '',
+        printerId: text('printerSlug'),
+        status: historyStatus(code, end: end),
+        startedAt: start,
+        endedAt: end,
+        totalDuration: total,
+        printDuration: total == null
+            ? null
+            : pauseTime == null || pauseTime > total
+            ? total
+            : total - pauseTime,
+        filament: [
+          if (filament != null && filament > 0)
+            FilamentUsage(lengthMm: filament),
+        ],
+      ),
+      statusCode: code,
+      printerName: text('printerName'),
+      costs: (json['costs'] as num?)?.toDouble(),
+      notes: text('notes'),
+      user: text('username'),
+      estimatedTime: computed == null || computed <= 0
+          ? null
+          : _seconds(computed),
+      pauseTime: pauseTime,
+      hasReport: text('report') != null,
+    );
+  }
+
+  /// Maps the undocumented `status` code of a history entry; a job
+  /// without end time is still running.
+  static PrintJobStatus historyStatus(int code, {DateTime? end}) =>
+      switch (code) {
+        1 => PrintJobStatus.completed,
+        2 => PrintJobStatus.cancelled,
+        _ when end == null => PrintJobStatus.inProgress,
+        _ => PrintJobStatus.unknown,
+      };
+
+  /// A `historySummary` entry.
+  static RepetierHistorySummary historySummary(Map<String, dynamic> json) {
+    int integer(String key) => (json[key] as num?)?.toInt() ?? 0;
+    double number(String key) => (json[key] as num?)?.toDouble() ?? 0;
+    return RepetierHistorySummary(
+      year: integer('year'),
+      month: integer('month'),
+      jobs: integer('num'),
+      finished: integer('finished'),
+      aborted: integer('aborted'),
+      printTime: _seconds(number('real')),
+      estimatedTime: _seconds(number('computed')),
+      filamentMm: number('filament'),
+      costs: number('costs'),
+    );
+  }
+
+  static DateTime? _unixSeconds(Object? value) => value is num && value > 0
+      ? DateTime.fromMillisecondsSinceEpoch((value * 1000).round(), isUtc: true)
+      : null;
 
   static Duration _seconds(num value) =>
       Duration(milliseconds: (value * 1000).round());
