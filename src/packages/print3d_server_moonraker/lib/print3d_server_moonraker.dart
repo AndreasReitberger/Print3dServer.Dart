@@ -2,6 +2,7 @@
 /// `print3d_server_core` interface.
 library;
 
+export 'src/klipper_objects.dart';
 export 'src/moonraker_client.dart';
 export 'src/moonraker_parsing.dart'
     show MoonrakerHistoryTotals, moonrakerPrinterId;

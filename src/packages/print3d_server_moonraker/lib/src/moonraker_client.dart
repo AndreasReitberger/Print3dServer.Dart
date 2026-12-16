@@ -6,6 +6,7 @@ import 'package:ar_rest_api_client/ar_rest_api_client.dart'
 import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
+import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
@@ -91,13 +92,21 @@ final class MoonrakerClient implements PrintServerControl {
     this._apiKey,
   });
 
-  /// Klipper objects that `status` and `watch` read.
-  static const _statusObjects = [
-    'print_stats',
-    'display_status',
-    'heater_bed',
-    'extruder',
-  ];
+  /// Objects that `status` and `watch` read besides the temperatures.
+  static const _jobObjects = ['print_stats', 'display_status'];
+
+  /// Temperature objects used until Klipper's objects are known.
+  static const _defaultTemperatures = ['heater_bed', 'extruder'];
+
+  /// Objects for `status` and `watch` with the given temperature objects.
+  static Map<String, List<String>?> _statusSubscription(
+    List<String> temperatures,
+  ) => {
+    for (final o in [..._jobObjects, ...temperatures]) o: null,
+  };
+
+  /// Klipper's objects, cached after the first successful listing.
+  KlipperObjects? _objects;
 
   final RestApiClient _rest;
   final RestApiClient? _session;
@@ -236,9 +245,53 @@ final class MoonrakerClient implements PrintServerControl {
     );
   });
 
+  /// The printer objects Klipper offers (`printer/objects/list`): heaters,
+  /// sensors, fans, macros and more.
+  ///
+  /// Throws a [PrintServerException] with status code 503 while Klipper is
+  /// not connected. The result is also used by [status] from then on.
+  Future<KlipperObjects> printerObjects() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('printer/objects/list');
+    return _objects = KlipperObjects(
+      (result['objects'] as List<dynamic>).cast<String>(),
+    );
+  });
+
+  /// Typed state of all objects of [KlipperObjects.subscription]
+  /// (temperatures, fans, toolhead, job, Klippy state).
+  ///
+  /// Throws a [PrintServerException] with status code 503 while Klipper is
+  /// not connected.
+  Future<KlipperStatus> klipperStatus() async {
+    final objects = await printerObjects();
+    return await guardRest(() async {
+      final result = await _result<Map<String, dynamic>>(
+        'printer/objects/query',
+        {for (final o in objects.subscription().keys) o: ''},
+      );
+      final status = <String, Map<String, dynamic>>{};
+      MoonrakerParsing.mergeStatus(status, result['status']);
+      return KlipperStatus.fromObjects(status);
+    });
+  }
+
+  /// Reads all heaters and temperature sensors Klipper offers; the object
+  /// list is read once.
   @override
   Future<PrinterStatus> status({String? printerId}) => guardRest(() async {
-    final status = await _query(_statusObjects);
+    var objects = _objects;
+    if (objects == null) {
+      try {
+        objects = await printerObjects();
+      } on PrintServerException catch (e) {
+        if (e.statusCode != 503) rethrow;
+      }
+    }
+    final status = await _query([
+      ..._jobObjects,
+      ...?objects?.temperatureObjects,
+      if (objects == null) ..._defaultTemperatures,
+    ]);
     if (status == null) {
       return const PrinterStatus(
         printerId: moonrakerPrinterId,
@@ -277,9 +330,11 @@ final class MoonrakerClient implements PrintServerControl {
   /// Live status over a [session] that is open while the stream is
   /// listened to.
   ///
-  /// Subscribes to the status objects and merges `notify_status_update`
+  /// Lists Klipper's objects, subscribes to the job objects and all
+  /// heaters and temperature sensors, and merges `notify_status_update`
   /// changes. While Klipper is not connected the stream reports
-  /// `offline`. After a reconnect the status is read again.
+  /// `offline`; the objects are listed again when it becomes ready. After
+  /// a reconnect the status is read again.
   @override
   Stream<PrinterStatus> watch({String? printerId}) {
     late final StreamController<PrinterStatus> controller;
@@ -289,8 +344,32 @@ final class MoonrakerClient implements PrintServerControl {
       if (!controller.isClosed) controller.addError(error, stackTrace);
     }
 
+    Future<void> subscribe(MoonrakerSession session) async {
+      var temperatures = _defaultTemperatures;
+      try {
+        final result = await session.call('printer.objects.list');
+        final objects = _objects = KlipperObjects(
+          ((result! as Map<String, dynamic>)['objects'] as List<dynamic>)
+              .cast<String>(),
+        );
+        temperatures = objects.temperatureObjects;
+      } on PrintServerException catch (e) {
+        if (e.kind == PrintServerErrorKind.unreachable ||
+            e.kind == PrintServerErrorKind.timeout) {
+          rethrow;
+        }
+        // Klipper not ready: listed again on notify_klippy_ready.
+      }
+      await session.subscribe(_statusSubscription(temperatures));
+    }
+
     Future<void> start() async {
       final session = current = this.session();
+      session.notifications.listen((notification) {
+        if (notification.method == 'notify_klippy_ready' && session.isReady) {
+          unawaited(subscribe(session).then((_) {}, onError: (_) {}));
+        }
+      });
       session.status.listen(
         (status) {
           if (controller.isClosed) return;
@@ -310,7 +389,7 @@ final class MoonrakerClient implements PrintServerControl {
       );
       try {
         await session.connect();
-        await session.subscribe({for (final o in _statusObjects) o: null});
+        await subscribe(session);
       } on PrintServerException catch (error, stackTrace) {
         if (session.state == MoonrakerSessionState.closed) {
           fail(error, stackTrace);
@@ -393,6 +472,15 @@ final class MoonrakerClient implements PrintServerControl {
   }) {
     checkTargetTemperature(target);
     final name = MoonrakerParsing.heaterName(heater);
+    switch (KlipperObjects.typeOf(heater.trim())) {
+      case 'temperature_fan':
+        return sendGcode(
+          'SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=$name '
+          'TARGET=${target.toStringAsFixed(1)}',
+        );
+      case 'temperature_sensor':
+        throw ArgumentError.value(heater, 'heater', 'has no target');
+    }
     return sendGcode(
       'SET_HEATER_TEMPERATURE HEATER=$name '
       'TARGET=${target.toStringAsFixed(1)}',

@@ -130,7 +130,7 @@ final class MoonrakerSession {
   Map<String, List<String>?>? _objects;
   final _objectState = <String, Map<String, dynamic>>{};
   var _klippyReady = false;
-  Future<MoonrakerStatus>? _subscribing;
+  var _subscribeGeneration = 0;
 
   /// Current state.
   MoonrakerSessionState get state => _state;
@@ -224,36 +224,36 @@ final class MoonrakerSession {
     unawaited(_notifications.close());
   }
 
-  Future<MoonrakerStatus> _subscribeNow() {
+  Future<MoonrakerStatus> _subscribeNow() async {
     final objects = _objects;
-    if (objects == null) {
-      return Future.syncValue(_currentStatus());
-    }
-    return _subscribing ??= () async {
-      try {
-        final result = await _send('printer.objects.subscribe', {
-          'objects': objects,
-        });
-        _klippyReady = true;
-        _objectState.clear();
-        if (result is Map<String, dynamic>) {
-          MoonrakerParsing.mergeStatus(_objectState, result['status']);
-        }
-      } on PrintServerException catch (e) {
-        // 503 while Klipper is not connected; renewed on klippy ready.
-        if (e.kind == PrintServerErrorKind.unreachable ||
-            e.kind == PrintServerErrorKind.timeout) {
-          rethrow;
-        }
-        _klippyReady = false;
-        _objectState.clear();
-      } finally {
-        _subscribing = null;
+    if (objects == null) return _currentStatus();
+    // Only the answer to the newest request counts; Moonraker replaces
+    // the subscription with every request.
+    final generation = ++_subscribeGeneration;
+    Map<String, dynamic>? result;
+    var ready = true;
+    try {
+      final answer = await _send('printer.objects.subscribe', {
+        'objects': objects,
+      });
+      result = answer is Map<String, dynamic> ? answer : null;
+    } on PrintServerException catch (e) {
+      // 503 while Klipper is not connected; renewed on klippy ready.
+      if (e.kind == PrintServerErrorKind.unreachable ||
+          e.kind == PrintServerErrorKind.timeout) {
+        rethrow;
       }
-      final status = _currentStatus(snapshot: true);
-      _emitStatus(status);
-      return status;
-    }();
+      ready = false;
+    }
+    if (generation != _subscribeGeneration) return _currentStatus();
+    _klippyReady = ready;
+    _objectState.clear();
+    if (result != null) {
+      MoonrakerParsing.mergeStatus(_objectState, result['status']);
+    }
+    final status = _currentStatus(snapshot: true);
+    _emitStatus(status);
+    return status;
   }
 
   MoonrakerStatus _currentStatus({bool snapshot = false}) => MoonrakerStatus(

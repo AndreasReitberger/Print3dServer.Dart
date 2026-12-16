@@ -72,11 +72,13 @@ void main() {
     await moonraker.sendGcode('G28');
     await moonraker.setTemperature('extruder', 215);
     await moonraker.setTemperature('heater_generic chamber', 45);
+    await moonraker.setTemperature('temperature_fan exhaust', 40);
     await moonraker.setFanSpeed(0.5);
     expect(requests.map((r) => (body(r)! as Map)['script']), [
       'G28',
       'SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215.0',
       'SET_HEATER_TEMPERATURE HEATER=chamber TARGET=45.0',
+      'SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=exhaust TARGET=40.0',
       'M106 S128',
     ]);
   });
@@ -88,6 +90,10 @@ void main() {
       throwsArgumentError,
     );
     expect(() => moonraker.setTemperature('extruder', -5), throwsArgumentError);
+    expect(
+      () => moonraker.setTemperature('temperature_sensor raspberry_pi', 50),
+      throwsArgumentError,
+    );
     expect(() => moonraker.setFanSpeed(2), throwsArgumentError);
     expect(requests, isEmpty);
   });

@@ -1,0 +1,6 @@
+{
+  "request": {"method": "GET", "path": "/printer/objects/list"},
+  "response": {"status": 200, "body": {"result": {
+    "objects": ["webhooks", "configfile", "mcu", "gcode_move", "print_stats", "virtual_sdcard", "pause_resume", "display_status", "gcode_macro PRINT_START", "gcode_macro _HOME_Z", "heaters", "heater_bed", "extruder", "temperature_sensor raspberry_pi", "fan", "heater_fan hotend_fan", "controller_fan electronics", "idle_timeout", "toolhead", "motion_report", "filament_switch_sensor runout"]
+  }}}
+}

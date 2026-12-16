@@ -1,3 +1,21 @@
+## 0.0.7
+
+- `printerObjects()` lists Klipper's objects (`printer/objects/list`) as
+  `KlipperObjects`: extruders, bed, generic heaters, temperature sensors,
+  temperature fans, fans, filament sensors, output pins and macros, plus
+  `subscription()` for a query or `MoonrakerSession.subscribe`.
+- `KlipperStatus.fromObjects` reads merged object state into typed values
+  (Klippy state and message, job, layers, progress, speed and flow factor,
+  toolhead, heaters, sensors, fans, filament sensors);
+  `klipperStatus()` queries it over REST.
+- `status()` and `watch()` read all heaters and temperature sensors Klipper
+  offers instead of only `extruder` and `heater_bed`. `watch()` lists the
+  objects again when Klipper becomes ready.
+- `setTemperature` sets `temperature_fan` targets with
+  `SET_TEMPERATURE_FAN_TARGET` and rejects temperature sensors.
+- `MoonrakerSession`: only the answer to the newest subscription is
+  applied, so a new object set is never replaced by an older answer.
+
 ## 0.0.6
 
 - `MoonrakerSession` (`MoonrakerClient.session()`): one persistent JSON-RPC
