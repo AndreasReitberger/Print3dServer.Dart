@@ -8,6 +8,7 @@ import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/klippy_state.dart';
+import 'package:print3d_server_moonraker/src/moonraker_files.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
@@ -259,6 +260,132 @@ final class MoonrakerClient implements PrintServerControl {
     final more = jobs.length == limit && (total == null || next < total);
     return Page(jobs, nextCursor: more ? '$next' : null, total: total);
   });
+
+  /// Content of the folder [path] of the `gcodes` root (empty for the
+  /// root), without walking sub folders.
+  Future<MoonrakerDirectory> directory([String path = '']) =>
+      guardRest(() async {
+        final folder = gcodesPath(path, allowRoot: true);
+        final result = await _result<Map<String, dynamic>>(
+          'server/files/directory',
+          {'path': folder.isEmpty ? 'gcodes' : 'gcodes/$folder'},
+        );
+        return MoonrakerDirectory.fromJson(result, folder);
+      });
+
+  /// Creates the folder [path] (relative to the `gcodes` root).
+  Future<void> createDirectory(String path) {
+    final folder = gcodesPath(path);
+    return guardRest(
+      () => _post('server/files/directory', {'path': 'gcodes/$folder'}),
+    );
+  }
+
+  /// Deletes the folder [path] (relative to the `gcodes` root). Without
+  /// [force] Moonraker refuses folders that are not empty.
+  Future<void> deleteDirectory(String path, {bool force = false}) {
+    final folder = gcodesPath(path);
+    return guardRest(() async {
+      (await _rest.delete(
+        'server/files/directory',
+        query: {'path': 'gcodes/$folder', 'force': '$force'},
+      )).ensureSuccess();
+    });
+  }
+
+  /// Deletes [file] from the `gcodes` root.
+  Future<void> deleteFile(RemoteFile file) {
+    final path = gcodesPath(file.path);
+    return guardRest(() async {
+      (await _rest.delete('server/files/gcodes/${_encodePath(path)}'))
+          .ensureSuccess();
+    });
+  }
+
+  /// Moves or renames the file or folder [source] to [destination] (both
+  /// relative to the `gcodes` root). Moonraker refuses to move the file
+  /// that is being printed.
+  Future<void> move(String source, String destination) {
+    final from = gcodesPath(source);
+    final to = gcodesPath(destination);
+    return guardRest(
+      () => _post('server/files/move', {
+        'source': 'gcodes/$from',
+        'dest': 'gcodes/$to',
+      }),
+    );
+  }
+
+  /// Copies the file or folder [source] to [destination] (both relative to
+  /// the `gcodes` root).
+  Future<void> copy(String source, String destination) {
+    final from = gcodesPath(source);
+    final to = gcodesPath(destination);
+    return guardRest(
+      () => _post('server/files/copy', {
+        'source': 'gcodes/$from',
+        'dest': 'gcodes/$to',
+      }),
+    );
+  }
+
+  /// Scans the metadata of [file] again (`server/files/metascan`), for
+  /// example after it was uploaded by another tool.
+  Future<SlicedFileMetadata> metascan(RemoteFile file) {
+    final path = gcodesPath(file.path);
+    return guardRest(() async {
+      final response = await _rest.post(
+        'server/files/metascan',
+        query: {'filename': path},
+      );
+      return MoonrakerParsing.metadata(
+        MoonrakerParsing.result<Map<String, dynamic>>(
+          response.ensureSuccess().json,
+        ),
+        path,
+      );
+    });
+  }
+
+  /// Thumbnails of [file] (`server/files/thumbnails`), smallest first.
+  Future<List<Thumbnail>> thumbnails(RemoteFile file) {
+    final path = gcodesPath(file.path);
+    return guardRest(() async {
+      final result = await _result<List<dynamic>>('server/files/thumbnails', {
+        'filename': path,
+      });
+      return [
+        for (final t in result.cast<Map<String, dynamic>>())
+          Thumbnail(
+            width: (t['width'] as num).toInt(),
+            height: (t['height'] as num).toInt(),
+            path: 'server/files/gcodes/${t['thumbnail_path']}',
+          ),
+      ]..sort((a, b) => (a.width * a.height).compareTo(b.width * b.height));
+    });
+  }
+
+  /// Image bytes of [thumbnail] from [fileMetadata] or [thumbnails],
+  /// downloaded with this client's authentication.
+  ///
+  /// Throws an [ArgumentError] for thumbnails outside the `gcodes` root.
+  Future<Uint8List> thumbnailBytes(Thumbnail thumbnail) {
+    final bytes = thumbnail.bytes;
+    if (bytes != null) return Future.syncValue(bytes);
+    const prefix = 'server/files/gcodes/';
+    final path = thumbnail.path;
+    if (path == null || !path.startsWith(prefix)) {
+      throw ArgumentError.value(path, 'thumbnail', 'is not a gcodes file');
+    }
+    final relative = gcodesPath(path.substring(prefix.length));
+    return guardRest(() async {
+      final response = await _rest.download('$prefix${_encodePath(relative)}');
+      return response.ensureSuccess().bodyBytes;
+    });
+  }
+
+  static String _encodePath(String path) =>
+      path.split('/').map(Uri.encodeComponent).join('/');
 
   /// Totals of the job history (jobs, times, filament).
   Future<MoonrakerHistoryTotals> historyTotals() => guardRest(() async {

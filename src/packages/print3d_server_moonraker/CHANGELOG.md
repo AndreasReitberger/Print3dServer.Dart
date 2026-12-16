@@ -1,3 +1,15 @@
+## 0.0.10
+
+- File management in the `gcodes` root: `directory()` lists one folder
+  (sub folders without hidden ones, files of all extensions, disk usage)
+  as `MoonrakerDirectory`; `createDirectory`, `deleteDirectory` (optionally
+  `force`), `deleteFile`, `move` and `copy`. Paths are relative to
+  `gcodes`; paths with `.` or `..` segments are rejected.
+- `metascan()` scans the metadata of a file again.
+- `thumbnails()` lists the thumbnails of a file and `thumbnailBytes()`
+  downloads a thumbnail (also those of `fileMetadata()`) with the client's
+  authentication.
+
 ## 0.0.9
 
 - Requires `print3d_server_core` 0.0.10.
