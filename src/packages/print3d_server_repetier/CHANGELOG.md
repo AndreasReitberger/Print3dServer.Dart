@@ -1,3 +1,13 @@
+## 0.0.10
+
+- Manual control: `emergencyStop`, `home` (`RepetierAxis`), `move`
+  (relative or absolute, speed in mm/s), `selectExtruder`,
+  `setSpeedFactor`, `setFlowFactor` and `setFan` for a fan by index.
+- `setTemperature` also sets chambers (`chamber`, `chamber<n>`).
+- `printerState()` reads the extended state (`RepetierPrinterState`:
+  position, homed axes, active extruder, factors, fans, layer, power,
+  lights, door, shutdown after print, firmware).
+
 ## 0.0.9
 
 - File management: `download` (capability `download`), `thumbnails` with

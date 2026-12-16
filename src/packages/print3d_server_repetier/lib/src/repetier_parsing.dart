@@ -1,4 +1,5 @@
 import 'package:print3d_server_core/print3d_server_core.dart';
+import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 
 /// Parses Repetier-Server JSON into `print3d_server_core` models.
@@ -127,20 +128,73 @@ abstract final class RepetierParsing {
     );
   }
 
-  /// Action and data that set [heater] (`extruder<n>`, `bed`, `bed<n>`)
-  /// to [target] °C.
+  /// Action and data that set [heater] (`extruder<n>`, `bed`, `bed<n>`,
+  /// `chamber`, `chamber<n>`) to [target] °C.
   static (String, Map<String, Object?>) temperatureCommand(
     String heater,
     int target,
   ) {
-    final match = RegExp(r'^(extruder|bed)(\d*)$').firstMatch(heater);
+    final match = RegExp(r'^(extruder|bed|chamber)(\d*)$').firstMatch(heater);
     if (match == null) {
       throw ArgumentError.value(heater, 'heater', 'is not a heater');
     }
     final index = int.tryParse(match[2]!) ?? 0;
-    return match[1] == 'extruder'
-        ? ('setExtruderTemperature', {'temperature': target, 'extruder': index})
-        : ('setBedTemperature', {'temperature': target, 'bedId': index});
+    return switch (match[1]) {
+      'extruder' => (
+        'setExtruderTemperature',
+        {'temperature': target, 'extruder': index},
+      ),
+      'bed' => ('setBedTemperature', {'temperature': target, 'bedId': index}),
+      _ => (
+        'setChamberTemperature',
+        {'temperature': target, 'chamberId': index},
+      ),
+    };
+  }
+
+  /// The extended state of a `stateList` entry.
+  static RepetierPrinterState printerState(Map<String, dynamic> json) {
+    double? number(String key) => (json[key] as num?)?.toDouble();
+    int? integer(String key) => (json[key] as num?)?.toInt();
+    bool? flag(String key) => switch (json[key]) {
+      final bool value => value,
+      final num value => value != 0,
+      _ => null,
+    };
+    final fans = json['fans'] as List<dynamic>? ?? const [];
+    final firmware = json['firmware'] as String?;
+    return RepetierPrinterState(
+      x: number('x'),
+      y: number('y'),
+      z: number('z'),
+      homed: {
+        if (flag('hasXHome') ?? false) RepetierAxis.x,
+        if (flag('hasYHome') ?? false) RepetierAxis.y,
+        if (flag('hasZHome') ?? false) RepetierAxis.z,
+      },
+      activeExtruder: integer('activeExtruder'),
+      extruderCount: integer('numExtruder'),
+      speedFactor: integer('speedMultiply'),
+      flowFactor: integer('flowMultiply'),
+      fans: [
+        for (var i = 0; i < fans.length; i++)
+          if (fans[i] case final Map<String, dynamic> fan)
+            RepetierFan(
+              id: i,
+              on: fan['on'] == true,
+              speed: (((fan['voltage'] as num?) ?? 0) / 255)
+                  .clamp(0, 1)
+                  .toDouble(),
+            ),
+      ],
+      layer: integer('layer'),
+      maxLayer: integer('maxLayer'),
+      powerOn: flag('powerOn'),
+      lights: integer('lights'),
+      doorOpen: flag('doorOpen'),
+      shutdownAfterPrint: flag('shutdownAfterPrint'),
+      firmware: firmware == null || firmware.isEmpty ? null : firmware,
+    );
   }
 
   /// Webcams of `getPrinterConfig` (`webcams` list of newer versions, or

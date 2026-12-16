@@ -1,6 +1,6 @@
 name: print3d_server_repetier
 description: "Repetier-Server client for print3d_server_core."
-version: 0.0.9
+version: 0.0.10
 repository: https://github.com/AndreasReitberger/Print3dServer.Dart
 publish_to: none
 resolution: workspace

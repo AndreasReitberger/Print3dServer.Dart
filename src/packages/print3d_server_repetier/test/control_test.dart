@@ -144,7 +144,7 @@ void main() {
 
   test('rejects unknown heaters and files without model id', () {
     final repetier = client();
-    expect(() => repetier.setTemperature('chamber', 40), throwsArgumentError);
+    expect(() => repetier.setTemperature('nozzle', 40), throwsArgumentError);
     expect(
       repetier.startPrint(const RemoteFile(path: 'x', name: 'x')),
       throwsArgumentError,

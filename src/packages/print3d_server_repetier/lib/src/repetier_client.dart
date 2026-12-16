@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_repetier/src/package_info.dart';
+import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 
@@ -20,13 +21,17 @@ import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 ///
 /// Printer control ([PrintServerControl]) uses the printer API actions
 /// (`copyModel`, `stopJob`, `continueJob`, `send`, temperatures, fans) and
-/// the model upload; heaters are `extruder0`, ..., `bed`, `bed1`, ... as
-/// reported in the status.
+/// the model upload; heaters are `extruder0`, ..., `bed`, `bed1`, ...,
+/// `chamber`, `chamber1`, ... as reported in the status.
 ///
 /// File management beyond the interface: [thumbnails] and [thumbnailBytes]
 /// for the server-rendered images, [deleteFile], model groups
 /// ([modelGroups], [createModelGroup], [deleteModelGroup], [moveToGroup])
 /// and [freeSpace].
+///
+/// Manual control: [emergencyStop], [home], [move], [selectExtruder],
+/// [setSpeedFactor], [setFlowFactor], [setFan] and the extended
+/// [printerState].
 final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
@@ -391,13 +396,109 @@ final class RepetierClient implements PrintServerControl {
   }
 
   @override
-  Future<void> setFanSpeed(double speed, {String? printerId}) {
+  Future<void> setFanSpeed(double speed, {String? printerId}) =>
+      setFan(0, speed, printerId: printerId);
+
+  /// Sets the fan [fanId] (index in [RepetierPrinterState.fans]) to
+  /// [speed] from 0 to 1 (`setFanSpeed`).
+  Future<void> setFan(int fanId, double speed, {String? printerId}) {
+    RangeError.checkNotNegative(fanId, 'fanId');
     final pwm = fanSpeedToPwm(speed);
     return guardRest(() async {
       await _command(await _slug(printerId), 'setFanSpeed', {
         'speed': pwm,
-        'fanId': 0,
+        'fanId': fanId,
       });
+    });
+  }
+
+  /// Extended state of the printer [printerId] (`stateList`): position,
+  /// homed axes, factors, fans, layer and more.
+  Future<RepetierPrinterState> printerState({String? printerId}) =>
+      guardRest(() async {
+        final slug = await _slug(printerId);
+        final states = (await _action(slug, 'stateList'))! as Map;
+        final state = states[slug];
+        if (state is! Map<String, dynamic>) {
+          throw PrintServerException(
+            PrintServerErrorKind.notFound,
+            message: 'No state for printer $slug',
+          );
+        }
+        return RepetierParsing.printerState(state);
+      });
+
+  /// Stops the printer at once (`emergencyStop`). The printer usually needs
+  /// a reset or reconnect afterwards.
+  Future<void> emergencyStop({String? printerId}) => guardRest(() async {
+    await _command(await _slug(printerId), 'emergencyStop');
+  });
+
+  /// Homes [axes] (all axes if empty) with `G28`.
+  Future<void> home({Set<RepetierAxis> axes = const {}, String? printerId}) {
+    final names = [
+      for (final axis in RepetierAxis.values)
+        if (axes.contains(axis)) '${axis.name.toUpperCase()}0',
+    ];
+    return sendGcode(['G28', ...names].join(' '), printerId: printerId);
+  }
+
+  /// Moves the toolhead (`move`): by [x], [y], [z] mm and extrudes [e] mm
+  /// if [relative] (the default), otherwise to these positions. Axes that
+  /// are `null` stay where they are. [speed] is in mm/s; the server clamps
+  /// the target to the printer's configured build volume.
+  Future<void> move({
+    double? x,
+    double? y,
+    double? z,
+    double? e,
+    double speed = 100,
+    bool relative = true,
+    String? printerId,
+  }) {
+    if (!(speed > 0) || !speed.isFinite) {
+      throw ArgumentError.value(speed, 'speed', 'must be positive');
+    }
+    for (final (name, value) in [('x', x), ('y', y), ('z', z), ('e', e)]) {
+      if (value != null && !value.isFinite) {
+        throw ArgumentError.value(value, name, 'must be finite');
+      }
+    }
+    if (x == null && y == null && z == null && e == null) {
+      throw ArgumentError('Nothing to move');
+    }
+    return guardRest(() async {
+      await _command(await _slug(printerId), 'move', {
+        'speed': speed,
+        'relative': relative,
+        'x': ?x,
+        'y': ?y,
+        'z': ?z,
+        'e': ?e,
+      });
+    });
+  }
+
+  /// Makes the extruder [index] (from 0) the active one (`T<index>`).
+  Future<void> selectExtruder(int index, {String? printerId}) {
+    RangeError.checkNotNegative(index, 'index');
+    return sendGcode('T$index', printerId: printerId);
+  }
+
+  /// Sets the speed factor to [percent] (100 is normal speed,
+  /// `setSpeedMultiply`).
+  Future<void> setSpeedFactor(int percent, {String? printerId}) =>
+      _factor('setSpeedMultiply', percent, printerId);
+
+  /// Sets the flow factor to [percent] (100 is normal flow,
+  /// `setFlowMultiply`).
+  Future<void> setFlowFactor(int percent, {String? printerId}) =>
+      _factor('setFlowMultiply', percent, printerId);
+
+  Future<void> _factor(String action, int percent, String? printerId) {
+    RangeError.checkValueInInterval(percent, 1, 1000, 'percent');
+    return guardRest(() async {
+      await _command(await _slug(printerId), action, {'speed': percent});
     });
   }
 

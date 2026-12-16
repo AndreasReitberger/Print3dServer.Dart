@@ -3,4 +3,5 @@ library;
 
 export 'src/package_info.dart';
 export 'src/repetier_client.dart';
+export 'src/repetier_control.dart';
 export 'src/repetier_files.dart';
