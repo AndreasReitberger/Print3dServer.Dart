@@ -1,3 +1,8 @@
+## 0.0.7
+
+- `uploadStream`: streamed multipart upload with progress and cancel.
+- Requires `print3d_server_core` 0.0.11.
+
 ## 0.0.6
 
 - Requires `print3d_server_core` 0.0.10.

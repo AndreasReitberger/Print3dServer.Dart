@@ -302,6 +302,35 @@ final class PrusaLinkClient implements PrintServerControl {
     Uint8List bytes, {
     String? printerId,
     bool startPrint = false,
+  }) => _upload(path, () async => bytes, startPrint: startPrint);
+
+  /// PrusaLink takes the file as the raw request body, which
+  /// `ar_rest_api_client` sends from memory: [content] is read into memory
+  /// first ([onProgress] reports reading it).
+  @override
+  Future<RemoteFile> uploadStream(
+    String path,
+    Stream<List<int>> content, {
+    required int length,
+    String? printerId,
+    bool startPrint = false,
+    UploadProgress? onProgress,
+    Future<void>? cancel,
+  }) {
+    final tracked = trackUploadProgress(content, length, onProgress);
+    return _upload(
+      path,
+      () => readUploadContent(tracked, length),
+      startPrint: startPrint,
+      cancel: cancel,
+    );
+  }
+
+  Future<RemoteFile> _upload(
+    String path,
+    Future<Uint8List> Function() read, {
+    required bool startPrint,
+    Future<void>? cancel,
   }) => guardRest(() async {
     // Also lets Digest auth learn the nonce before the body is sent.
     final writable = PrusaLinkParsing.writableStorages(
@@ -318,6 +347,7 @@ final class PrusaLinkClient implements PrintServerControl {
         ? segments.removeAt(0)
         : writable.first;
     final target = '$storage/${segments.join('/')}';
+    final bytes = await read();
     (await _rest.put(
       'api/v1/files/${_encodePath(target)}',
       body: BytesBody(bytes),
@@ -325,6 +355,7 @@ final class PrusaLinkClient implements PrintServerControl {
         'print-after-upload': startPrint ? '?1' : '?0',
         'overwrite': '?1',
       },
+      cancelToken: cancelTokenFor(cancel),
     )).ensureSuccess();
     final name = segments.last;
     return RemoteFile(

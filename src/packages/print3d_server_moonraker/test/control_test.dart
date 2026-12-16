@@ -120,6 +120,42 @@ void main() {
     expect(multipart, contains('filename="clip.gcode"'));
   });
 
+  test('streams an upload with progress', () async {
+    answer = (_) => {
+      'item': {'path': 'clip.gcode', 'root': 'gcodes'},
+      'action': 'create_file',
+    };
+    final progress = <int>[];
+    final file = await client().uploadStream(
+      'clip.gcode',
+      Stream.fromIterable([utf8.encode('G28\n'), utf8.encode('M84\n')]),
+      length: 8,
+      onProgress: (sent, total) {
+        expect(total, 8);
+        progress.add(sent);
+      },
+    );
+    expect(file.path, 'clip.gcode');
+    expect(file.size, 8);
+    expect(progress, [4, 8]);
+    final multipart = latin1.decode(requests.single.bodyBytes);
+    expect(multipart, contains('filename="clip.gcode"'));
+    expect(multipart, contains('G28\nM84\n'));
+    expect(multipart, isNot(contains('name="print"')));
+  });
+
+  test('a cancelled stream upload fails as unreachable', () async {
+    await expectLater(
+      client().uploadStream(
+        'clip.gcode',
+        Stream.value(utf8.encode('G28\n')),
+        length: 4,
+        cancel: Future<void>.value(),
+      ),
+      throwsPrintServerException(PrintServerErrorKind.unreachable),
+    );
+  });
+
   test('lists enabled webcams with resolved URIs', () async {
     answer = (_) => {
       'result': {

@@ -179,6 +179,25 @@ void main() {
     ]);
   });
 
+  test('streams a model upload with progress', () async {
+    models = [
+      {'id': 4, 'name': 'clip', 'group': '#'},
+    ];
+    final progress = <int>[];
+    final file = await client().uploadStream(
+      'clip.gcode',
+      Stream.value(utf8.encode('G28\n')),
+      length: 4,
+      printerId: 'mk3',
+      onProgress: (sent, _) => progress.add(sent),
+    );
+    expect(file.serverId, '4');
+    expect(progress, [4]);
+    final multipart = latin1.decode(requests.first.bodyBytes);
+    expect(multipart, contains('name="filename"; filename="clip.gcode"'));
+    expect(multipart, contains('G28\n'));
+  });
+
   test('reads webcams from the printer config', () async {
     final webcams = await client().webcams(printerId: 'mk3');
     expect(webcams, hasLength(1));

@@ -1,3 +1,9 @@
+## 0.0.4
+
+- `uploadStream`: PrusaLink takes the file as the raw request body, so the
+  stream is read into memory first; progress reports reading it.
+- Requires `print3d_server_core` 0.0.11.
+
 ## 0.0.3
 
 - Requires `print3d_server_core` 0.0.10.

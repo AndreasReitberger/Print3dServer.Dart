@@ -287,6 +287,40 @@ final class RepetierClient implements PrintServerControl {
     Uint8List bytes, {
     String? printerId,
     bool startPrint = false,
+  }) => _upload(
+    path,
+    (name) => RestFile.bytes('filename', bytes, filename: name),
+    printerId: printerId,
+    startPrint: startPrint,
+  );
+
+  @override
+  Future<RemoteFile> uploadStream(
+    String path,
+    Stream<List<int>> content, {
+    required int length,
+    String? printerId,
+    bool startPrint = false,
+    UploadProgress? onProgress,
+    Future<void>? cancel,
+  }) {
+    final tracked = trackUploadProgress(content, length, onProgress);
+    return _upload(
+      path,
+      (name) =>
+          RestFile.stream('filename', tracked, length: length, filename: name),
+      printerId: printerId,
+      startPrint: startPrint,
+      cancel: cancel,
+    );
+  }
+
+  Future<RemoteFile> _upload(
+    String path,
+    RestFile Function(String name) restFile, {
+    required String? printerId,
+    required bool startPrint,
+    Future<void>? cancel,
   }) => guardRest(() async {
     final slug = await _slug(printerId);
     final slash = path.lastIndexOf('/');
@@ -299,7 +333,8 @@ final class RepetierClient implements PrintServerControl {
         'name': name,
         if (group.isNotEmpty) 'group': group,
       },
-      files: [RestFile.bytes('filename', bytes, filename: name)],
+      files: [restFile(name)],
+      cancelToken: cancelTokenFor(cancel),
     );
     RepetierParsing.checkError(response.ensureSuccess().json);
     final model = (await _models(slug))

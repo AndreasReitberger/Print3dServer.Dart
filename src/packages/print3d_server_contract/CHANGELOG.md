@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Requires `print3d_server_core` 0.0.11.
+
 ## 0.0.2
 
 - Requires `print3d_server_core` 0.0.10.
