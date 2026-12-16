@@ -11,6 +11,7 @@ import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_history.dart';
 import 'package:print3d_server_repetier/src/repetier_parsing.dart';
+import 'package:print3d_server_repetier/src/repetier_queue.dart';
 
 /// Repetier-Server connector.
 ///
@@ -34,6 +35,9 @@ import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 /// Manual control: [emergencyStop], [home], [move], [selectExtruder],
 /// [setSpeedFactor], [setFlowFactor], [setFan] and the extended
 /// [printerState].
+///
+/// Job queue and messages: [jobQueue], [startQueuedJob], [removeQueuedJob],
+/// [messages] and [dismissMessage].
 final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
@@ -720,6 +724,61 @@ final class RepetierClient implements PrintServerControl {
   ) => guardRest(() async {
     RepetierParsing.checkOk(
       await _command(await _slug(printerId), action, data),
+    );
+  });
+
+  /// The job queue of the printer [printerId] (`listJobs`), including the
+  /// job that is printing.
+  Future<List<RepetierQueuedJob>> jobQueue({String? printerId}) =>
+      guardRest(() async {
+        final slug = await _slug(printerId);
+        final json = await _command(slug, 'listJobs');
+        return [
+          for (final j in RepetierParsing.list(json))
+            RepetierParsing.queuedJob(j, slug),
+        ];
+      });
+
+  /// Starts the queued job [id] (`startJob`).
+  Future<void> startQueuedJob(String id, {String? printerId}) =>
+      _jobCommand('startJob', id, printerId);
+
+  /// Removes the job [id] from the queue (`removeJob`).
+  Future<void> removeQueuedJob(String id, {String? printerId}) =>
+      _jobCommand('removeJob', id, printerId);
+
+  Future<void> _jobCommand(String action, String id, String? printerId) {
+    final value =
+        int.tryParse(id) ??
+        (throw ArgumentError.value(id, 'id', 'is not a job id'));
+    return guardRest(() async {
+      RepetierParsing.checkOk(
+        await _command(await _slug(printerId), action, {'id': value}),
+      );
+    });
+  }
+
+  /// Messages of the server and its printers (`messages`).
+  Future<List<RepetierMessage>> messages({String? printerId}) => guardRest(
+    () async {
+      final json = await _command(await _slug(printerId), 'messages');
+      return [
+        for (final m in RepetierParsing.list(json)) RepetierParsing.message(m),
+      ];
+    },
+  );
+
+  /// Removes [message] (`removeMessage`). With [unpause] a printer that
+  /// waits for the message continues.
+  Future<void> dismissMessage(
+    RepetierMessage message, {
+    bool unpause = false,
+  }) => guardRest(() async {
+    RepetierParsing.checkOk(
+      await _command(await _slug(message.printerId), 'removeMessage', {
+        'id': message.id,
+        'a': unpause ? 'unpause' : '',
+      }),
     );
   });
 
