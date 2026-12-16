@@ -1,6 +1,6 @@
 name: print3d_server_moonraker
 description: "Moonraker (Klipper, Mainsail, Fluidd) client for print3d_server_core."
-version: 0.0.16
+version: 0.0.17
 repository: https://github.com/AndreasReitberger/Print3dServer.Dart
 publish_to: none
 resolution: workspace

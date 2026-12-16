@@ -1,3 +1,13 @@
+## 0.0.17
+
+- Temperature presets of Mainsail and Fluidd from Moonraker's database:
+  `temperaturePresets()` (`MoonrakerTemperaturePreset`), `runPreset`.
+- Spoolman: `spoolmanStatus()`, `setActiveSpool`, `spool(id)` and
+  `spools()` through the proxy (`MoonrakerSpool`), streams
+  `activeSpoolChanges` and `spoolmanConnectionChanges`.
+- Announcements: `announcements()`, `dismissAnnouncement`,
+  `announcementUpdates` (`MoonrakerAnnouncement`).
+
 ## 0.0.16
 
 - Machine: `systemInfo()` (`MoonrakerSystemInfo`, service states),
