@@ -247,7 +247,12 @@ final class PrintJob {
 /// A temperature reading.
 final class Temperature {
   /// Creates a reading.
-  const new({required this.sensor, required this.actual, this.target});
+  const new({
+    required this.sensor,
+    required this.actual,
+    this.target,
+    this.power,
+  });
 
   /// Sensor name, for example `extruder`, `heater_bed`, `tool0`, `bed`.
   final String sensor;
@@ -257,6 +262,9 @@ final class Temperature {
 
   /// Target temperature in °C, if heated.
   final double? target;
+
+  /// Heater power (duty cycle) from 0 to 1, if the server reports it.
+  final double? power;
 }
 
 /// Current status of a printer.
@@ -270,6 +278,7 @@ final class PrinterStatus {
     this.printDuration,
     this.remaining,
     this.temperatures = const [],
+    this.message,
   });
 
   /// The printer.
@@ -292,6 +301,10 @@ final class PrinterStatus {
 
   /// Temperatures of heaters and sensors.
   final List<Temperature> temperatures;
+
+  /// Message of the server or printer for the current state, for example
+  /// the reason of an error; `null` if there is none.
+  final String? message;
 
   @override
   String toString() => 'PrinterStatus($printerId, ${state.name})';

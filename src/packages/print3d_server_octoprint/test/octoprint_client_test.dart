@@ -145,6 +145,24 @@ void main() {
       expect(state({}), PrinterState.unknown);
     });
 
+    test('reports the state text of an error', () {
+      final status = OctoPrintParsing.status({
+        'state': {
+          'text': 'Error: Printer halted. kill() called!',
+          'flags': {'error': true},
+        },
+      }, const {});
+      expect(status.state, PrinterState.error);
+      expect(status.message, 'Error: Printer halted. kill() called!');
+      final idle = OctoPrintParsing.status({
+        'state': {
+          'text': 'Operational',
+          'flags': {'operational': true},
+        },
+      }, const {});
+      expect(idle.message, isNull);
+    });
+
     test('encodes file paths', () async {
       late Uri url;
       final octo = client((request) async {

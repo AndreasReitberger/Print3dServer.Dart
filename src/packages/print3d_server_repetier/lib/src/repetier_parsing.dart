@@ -185,6 +185,9 @@ abstract final class RepetierParsing {
             sensor: sensor,
             actual: (value['tempRead'] as num).toDouble(),
             target: (value['tempSet'] as num?)?.toDouble(),
+            power: value['output'] is num
+                ? ((value['output'] as num) / 255).clamp(0, 1).toDouble()
+                : null,
           )
         : null;
     final extruders = state['extruder'] as List<dynamic>? ?? const [];

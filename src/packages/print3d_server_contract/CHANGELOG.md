@@ -1,3 +1,7 @@
+## 0.0.2
+
+- Requires `print3d_server_core` 0.0.10.
+
 ## 0.0.1
 
 - The contract test suite and matchers, moved out of `print3d_server_core`

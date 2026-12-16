@@ -203,6 +203,9 @@ abstract final class MoonrakerParsing {
     final display =
         status['display_status'] as Map<String, dynamic>? ?? const {};
     final webhooks = status['webhooks'] as Map<String, dynamic>?;
+    final klippyFailed =
+        webhooks != null &&
+        (webhooks['state'] == 'shutdown' || webhooks['state'] == 'error');
     final state = switch (webhooks?['state']) {
       'shutdown' || 'error' => PrinterState.error,
       'startup' => PrinterState.offline,
@@ -236,10 +239,17 @@ abstract final class MoonrakerParsing {
               sensor: key,
               actual: (value['temperature'] as num).toDouble(),
               target: (value['target'] as num?)?.toDouble(),
+              power: (value['power'] as num?)?.toDouble(),
             ),
       ],
+      message: klippyFailed
+          ? _message(webhooks['state_message']) ?? _message(stats['message'])
+          : _message(stats['message']),
     );
   }
+
+  static String? _message(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   /// [value] seconds as [Duration].
   static Duration? seconds(Object? value) =>

@@ -137,6 +137,19 @@ void main() {
 
     socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_shutdown'});
     expect((await statuses.next).state, PrinterState.error);
+    await pumpEventQueue();
+    socket.push({
+      'jsonrpc': '2.0',
+      'result': {
+        'status': {
+          'webhooks': {'state': 'shutdown', 'state_message': 'MCU error'},
+        },
+      },
+      'id': _lastId(socket, 'printer.objects.query'),
+    });
+    final shutdown = await statuses.next;
+    expect(shutdown.state, PrinterState.error);
+    expect(shutdown.message, 'MCU error');
 
     socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_disconnected'});
     expect((await statuses.next).state, PrinterState.offline);

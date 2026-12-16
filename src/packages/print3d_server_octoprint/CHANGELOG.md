@@ -1,3 +1,9 @@
+## 0.0.6
+
+- Requires `print3d_server_core` 0.0.10.
+- `PrinterStatus.message`: OctoPrint's state text while the printer is in
+  an error state.
+
 ## 0.0.5
 
 - Requires `print3d_server_core` 0.0.9; the contract tests come from the

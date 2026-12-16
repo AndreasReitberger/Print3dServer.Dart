@@ -404,6 +404,7 @@ final class MoonrakerClient implements PrintServerControl {
                     state: status.klippyState.isFailure
                         ? PrinterState.error
                         : PrinterState.offline,
+                    message: status.klippyMessage,
                   ),
           );
         },

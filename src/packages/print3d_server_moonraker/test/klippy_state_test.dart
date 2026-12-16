@@ -83,12 +83,17 @@ void main() {
       },
       '/printer/objects/query': {
         'status': {
-          'webhooks': {'state': 'shutdown'},
-          'print_stats': {'state': 'printing'},
-          'extruder': {'temperature': 200.0, 'target': 0.0},
+          'webhooks': {
+            'state': 'shutdown',
+            'state_message': 'Lost communication with MCU',
+          },
+          'print_stats': {'state': 'printing', 'message': ''},
+          'extruder': {'temperature': 200.0, 'target': 0.0, 'power': 0.25},
         },
       },
     }).status();
     expect(status.state, PrinterState.error);
+    expect(status.message, 'Lost communication with MCU');
+    expect(status.temperatures.single.power, 0.25);
   });
 }
