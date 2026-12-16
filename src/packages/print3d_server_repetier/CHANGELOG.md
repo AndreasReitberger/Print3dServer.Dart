@@ -1,3 +1,12 @@
+## 0.0.9
+
+- File management: `download` (capability `download`), `thumbnails` with
+  the server-rendered images (`RepetierImageSize`) and `thumbnailBytes`,
+  which loads them with the API key header instead of a key in the URL.
+- `deleteFile` (`removeModel`), model groups (`modelGroups`,
+  `createModelGroup`, `deleteModelGroup`, `moveToGroup`) and `freeSpace`
+  (`RepetierDiskSpace`).
+
 ## 0.0.8
 
 - Requires `print3d_server_core` 0.0.12.
