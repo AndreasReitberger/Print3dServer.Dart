@@ -9,6 +9,7 @@ import 'package:print3d_server_core/print3d_server_core.dart'
 import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
+import 'package:print3d_server_moonraker/src/moonraker_history.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/moonraker_webcams.dart';
@@ -395,6 +396,68 @@ final class MoonrakerClient implements PrintServerControl {
       result['job_totals'] as Map<String, dynamic>,
     );
   });
+
+  /// Sets the totals of the job history to zero and returns the totals
+  /// before the reset. Jobs stay in the history.
+  Future<MoonrakerHistoryTotals> resetHistoryTotals() => guardRest(() async {
+    final response = await _rest.post('server/history/reset_totals');
+    final result = MoonrakerParsing.result<Map<String, dynamic>>(
+      response.ensureSuccess().json,
+    );
+    return MoonrakerHistoryTotals.fromJson(
+      result['last_totals'] as Map<String, dynamic>,
+    );
+  });
+
+  /// The history job with the id [id] ([PrintJob.id]).
+  Future<PrintJob> job(String id) => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('server/history/job', {
+      'uid': id,
+    });
+    return MoonrakerParsing.job(result['job'] as Map<String, dynamic>);
+  });
+
+  /// Removes the job [id] from the history and returns the ids of the
+  /// removed jobs. The printed file is kept.
+  Future<List<String>> deleteJob(String id) => _deleteJobs({'uid': id});
+
+  /// Removes all jobs from the history and returns their ids. The totals
+  /// are kept, see [resetHistoryTotals].
+  Future<List<String>> clearHistory() => _deleteJobs({'all': 'true'});
+
+  Future<List<String>> _deleteJobs(Map<String, Object?> query) =>
+      guardRest(() async {
+        final response = await _rest.delete('server/history/job', query: query);
+        final result = MoonrakerParsing.result<Map<String, dynamic>>(
+          response.ensureSuccess().json,
+        );
+        return [
+          for (final id in result['deleted_jobs'] as List<dynamic>? ?? const [])
+            '$id',
+        ];
+      });
+
+  /// Jobs added to or finished in the history (`notify_history_changed`)
+  /// on [session].
+  Stream<MoonrakerHistoryEvent> historyChanges(MoonrakerSession session) =>
+      session.notifications
+          .where((n) => n.method == 'notify_history_changed')
+          .expand<MoonrakerHistoryEvent>(
+            (n) => switch (n.params) {
+              [
+                {'job': final Map<String, dynamic> job, 'action': final action},
+                ...,
+              ] =>
+                [
+                  MoonrakerHistoryEvent(switch (action) {
+                    'added' => MoonrakerHistoryAction.added,
+                    'finished' => MoonrakerHistoryAction.finished,
+                    _ => MoonrakerHistoryAction.unknown,
+                  }, MoonrakerParsing.job(job)),
+                ],
+              _ => const [],
+            },
+          );
 
   /// The printer objects Klipper offers (`printer/objects/list`): heaters,
   /// sensors, fans, macros and more.

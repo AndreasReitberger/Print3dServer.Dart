@@ -1,3 +1,10 @@
+## 0.0.13
+
+- History: `job(id)` reads one job, `deleteJob(id)` and `clearHistory()`
+  remove jobs, `resetHistoryTotals()` sets the totals to zero,
+  `historyChanges(session)` follows `notify_history_changed`
+  (`MoonrakerHistoryEvent`, `MoonrakerHistoryAction`).
+
 ## 0.0.12
 
 - Webcams carry uid, service, rotation, flips, target frame rate and
