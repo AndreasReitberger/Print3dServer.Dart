@@ -243,6 +243,58 @@ void main() {
     await moonraker.close();
   });
 
+  test('tracks the Klippy state and reads the shutdown message', () async {
+    final moonraker = session();
+    final statuses = _listen(moonraker.status);
+    final socket = await open(moonraker);
+    final subscribed = moonraker.subscribe({'webhooks': null});
+    await pumpEventQueue();
+    _answer(socket, 'printer.objects.subscribe', {
+      'status': {
+        'webhooks': {'state': 'startup', 'state_message': 'Starting'},
+      },
+    });
+    final startup = await subscribed;
+    expect(startup.klippyState, KlippyState.startup);
+    expect(startup.klippyMessage, 'Starting');
+    await statuses.next;
+
+    socket.push({
+      'jsonrpc': '2.0',
+      'method': 'notify_status_update',
+      'params': [
+        {
+          'webhooks': {'state': 'ready', 'state_message': 'Printer is ready'},
+        },
+        2.0,
+      ],
+    });
+    final ready = await statuses.next;
+    expect(ready.klippyState, KlippyState.ready);
+    expect(ready.klippyMessage, 'Printer is ready');
+
+    socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_shutdown'});
+    final shutdown = await statuses.next;
+    expect(shutdown.klippyState, KlippyState.shutdown);
+    expect(shutdown.klippyMessage, isNull);
+    await pumpEventQueue();
+    _answer(socket, 'printer.objects.query', {
+      'status': {
+        'webhooks': {
+          'state': 'shutdown',
+          'state_message': 'MCU shutdown: Timer too close',
+        },
+      },
+    });
+    final withMessage = await statuses.next;
+    expect(withMessage.klippyState, KlippyState.shutdown);
+    expect(withMessage.klippyMessage, 'MCU shutdown: Timer too close');
+
+    socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_disconnected'});
+    expect((await statuses.next).klippyState, KlippyState.disconnected);
+    await moonraker.close();
+  });
+
   test('reports Klipper not ready when subscribing fails with 503', () async {
     final moonraker = session();
     final socket = await open(moonraker);
@@ -256,6 +308,8 @@ void main() {
     final status = await subscribed;
     expect(status.klippyReady, isFalse);
     expect(status.objects, isEmpty);
+    expect(status.klippyState, KlippyState.disconnected);
+    expect(status.klippyMessage, 'Klippy Host not connected');
     await moonraker.close();
   });
 

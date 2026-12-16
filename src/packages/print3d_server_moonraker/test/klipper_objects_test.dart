@@ -257,6 +257,7 @@ void main() {
         'temperature_sensor raspberry_pi',
       ]);
       expect(requests.last.queryParameters.keys, [
+        'webhooks',
         'print_stats',
         'display_status',
         'extruder',

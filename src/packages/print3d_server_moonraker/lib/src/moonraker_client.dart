@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_moonraker/src/klipper_objects.dart';
+import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
@@ -93,7 +94,7 @@ final class MoonrakerClient implements PrintServerControl {
   });
 
   /// Objects that `status` and `watch` read besides the temperatures.
-  static const _jobObjects = ['print_stats', 'display_status'];
+  static const _jobObjects = ['webhooks', 'print_stats', 'display_status'];
 
   /// Temperature objects used until Klipper's objects are known.
   static const _defaultTemperatures = ['heater_bed', 'extruder'];
@@ -152,6 +153,28 @@ final class MoonrakerClient implements PrintServerControl {
       version: server['moonraker_version'] as String?,
       apiVersion: server['api_version_string'] as String?,
     );
+  });
+
+  /// Klippy's state and message (`server/info`, then `printer/info` while
+  /// Moonraker is connected to Klippy).
+  Future<KlippyStatus> klippyStatus() => guardRest(() async {
+    final server = await _result<Map<String, dynamic>>('server/info');
+    final state = KlippyState.fromName(server['klippy_state']);
+    if (server['klippy_connected'] != true ||
+        state == KlippyState.disconnected) {
+      return const KlippyStatus(state: KlippyState.disconnected);
+    }
+    try {
+      final printer = await _result<Map<String, dynamic>>('printer/info');
+      final message = printer['state_message'] as String?;
+      return KlippyStatus(
+        state: KlippyState.fromName(printer['state'] ?? server['klippy_state']),
+        message: message == null || message.isEmpty ? null : message,
+      );
+    } on RestServerException catch (e) {
+      if (e.statusCode == 503) return KlippyStatus(state: state);
+      rethrow;
+    }
   });
 
   /// `print_stats`, or `null` while Klipper is not connected (`503`).
@@ -376,9 +399,11 @@ final class MoonrakerClient implements PrintServerControl {
           controller.add(
             status.klippyReady
                 ? MoonrakerParsing.status(status.objects)
-                : const PrinterStatus(
+                : PrinterStatus(
                     printerId: moonrakerPrinterId,
-                    state: PrinterState.offline,
+                    state: status.klippyState.isFailure
+                        ? PrinterState.error
+                        : PrinterState.offline,
                   ),
           );
         },

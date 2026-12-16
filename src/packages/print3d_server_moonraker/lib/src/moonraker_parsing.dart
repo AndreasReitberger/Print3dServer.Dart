@@ -202,7 +202,12 @@ abstract final class MoonrakerParsing {
     final stats = status['print_stats'] as Map<String, dynamic>? ?? const {};
     final display =
         status['display_status'] as Map<String, dynamic>? ?? const {};
-    final state = printerState(stats['state'] as String?);
+    final webhooks = status['webhooks'] as Map<String, dynamic>?;
+    final state = switch (webhooks?['state']) {
+      'shutdown' || 'error' => PrinterState.error,
+      'startup' => PrinterState.offline,
+      _ => printerState(stats['state'] as String?),
+    };
     final active =
         state == PrinterState.printing || state == PrinterState.paused;
     final progress = (display['progress'] as num?)?.toDouble();
