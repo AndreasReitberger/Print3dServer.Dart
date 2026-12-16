@@ -31,6 +31,14 @@ void main() {
         downloadPath: 'parts/bracket.gcode',
         jobCount: 5,
       ),
+      'v0.11': ContractExpectations(
+        serverVersion: 'v0.11.0-4-gabcdef1',
+        printerIds: [moonrakerPrinterId],
+        minFiles: 3,
+        metadataPath: 'plates/enclosure_clip.gcode',
+        downloadPath: 'plates/enclosure_clip.gcode',
+        jobCount: 4,
+      ),
     },
   );
 
@@ -121,6 +129,88 @@ void main() {
         status.temperatures.map((t) => t.sensor),
         containsAll(['extruder', 'heater_bed']),
       );
+    });
+  });
+
+  group('with v0.11 fixtures', () {
+    // Shaped after the Moonraker 0.11 documentation and sources, not
+    // recorded from a device.
+    late FixtureClient fixtures;
+    late MoonrakerClient moonraker;
+
+    setUp(() {
+      fixtures = FixtureClient.fromDirectory('test/fixtures/moonraker/v0.11');
+      moonraker = MoonrakerClient(
+        connection,
+        PrintServerCredentials.none,
+        httpClient: fixtures,
+      );
+    });
+
+    tearDown(() async {
+      await moonraker.close();
+      expect(fixtures.unmatched, isEmpty);
+    });
+
+    test('reads server and printer info', () async {
+      final info = await moonraker.testConnection();
+      expect(info.name, 'trident');
+      expect(info.version, 'v0.11.0-4-gabcdef1');
+    });
+
+    test('discovers extended Klipper objects', () async {
+      final objects = await moonraker.printerObjects();
+      expect(objects.genericHeaters, ['heater_generic chamber']);
+      expect(objects.temperatureFans, ['temperature_fan exhaust']);
+      expect(objects.macros, contains('_CLIENT_VARIABLE'));
+      expect(objects.filamentSensors, ['filament_motion_sensor encoder']);
+    });
+
+    test('reports chamber, temperature fan and sensor readings', () async {
+      final status = await moonraker.status();
+      expect(status.state, PrinterState.printing);
+      expect(status.progress, 0.38);
+      final temperatures = {for (final t in status.temperatures) t.sensor: t};
+      expect(temperatures['heater_generic chamber']!.target, 50.0);
+      expect(temperatures['heater_generic chamber']!.power, 0.83);
+      expect(temperatures['temperature_fan exhaust']!.actual, 41.5);
+      expect(temperatures['temperature_sensor raspberry_pi']!.actual, 52.1);
+    });
+
+    test('reads metadata of a newer slicer', () async {
+      final file = (await moonraker.files()).firstWhere(
+        (f) => f.path == 'plates/enclosure_clip.gcode',
+      );
+      final metadata = (await moonraker.fileMetadata(file))!;
+      expect(metadata.slicer, 'OrcaSlicer');
+      expect(metadata.filament.single.type, 'ABS');
+      expect(metadata.thumbnails.map((t) => t.width), [48, 300]);
+    });
+
+    test('maps history jobs with auxiliary data and shutdowns', () async {
+      final page = await moonraker.jobHistory(limit: 2, cursor: '2');
+      expect(page.nextCursor, isNull);
+      expect(page.items.first.status, PrintJobStatus.cancelled);
+      expect(page.items.first.filePath, isNull);
+      expect(page.items.last.status, PrintJobStatus.failed);
+    });
+
+    test('lists enabled webcams with their services', () async {
+      final webcams = await moonraker.webcams();
+      expect(webcams.map((w) => w.name), ['Nozzle', 'Chamber']);
+      expect(webcams.first.service, WebcamService.webrtcCameraStreamer);
+      expect(webcams.first.rotation, 180);
+      expect(webcams.last.service.isMjpeg, isTrue);
+      expect(webcams.last.flipHorizontal, isTrue);
+    });
+
+    test('reads a paused job queue', () async {
+      final queue = await moonraker.jobQueue();
+      expect(queue.state, MoonrakerQueueState.paused);
+      expect(queue.jobs.map((j) => j.path), [
+        'voron_cube.bgcode',
+        'calibration/flow_cube.gcode',
+      ]);
     });
   });
 

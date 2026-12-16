@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/server/job_queue/status"},
+  "response": {"status": 200, "body": {"result": {
+    "queued_jobs": [
+      {"filename": "voron_cube.bgcode", "job_id": "00000000671A0C10", "time_added": 1797893600.5, "time_in_queue": 640.25},
+      {"filename": "calibration/flow_cube.gcode", "job_id": "00000000671A0D20", "time_added": 1797893700.0, "time_in_queue": 540.75}
+    ],
+    "queue_state": "paused"
+  }}}
+}

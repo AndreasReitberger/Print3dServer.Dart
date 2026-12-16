@@ -1,0 +1,10 @@
+{
+  "request": {"method": "GET", "path": "/printer/info"},
+  "response": {"status": 200, "body": {"result": {
+    "state": "ready", "state_message": "Printer is ready", "hostname": "trident",
+    "klipper_path": "/home/pi/klipper", "python_path": "/home/pi/klippy-env/bin/python",
+    "process_id": 2345, "user_id": 1000, "group_id": 1000,
+    "log_file": "/home/pi/printer_data/logs/klippy.log", "config_file": "/home/pi/printer_data/config/printer.cfg",
+    "software_version": "v0.13.0-120-g7654321", "cpu_info": "4 core ARMv8 Processor rev 1 (v8l)", "app": "Klipper"
+  }}}
+}

@@ -1,0 +1,8 @@
+{
+  "request": {"method": "GET", "path": "/server/files/list", "query": {"root": "gcodes"}},
+  "response": {"status": 200, "body": {"result": [
+    {"path": "calibration/flow_cube.gcode", "modified": 1797800000.25, "size": 310522, "permissions": "rw"},
+    {"path": "plates/enclosure_clip.gcode", "modified": 1797893400.0, "size": 925113, "permissions": "rw"},
+    {"path": "voron_cube.bgcode", "modified": 1797700000.0, "size": 120441, "permissions": "rw"}
+  ]}}
+}

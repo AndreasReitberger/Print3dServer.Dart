@@ -1,0 +1,124 @@
+{
+  "description": "Moonraker 0.11 JSON-RPC session: identify, subscribe, status deltas, Klippy shutdown, reconnect. Shaped after docs/external_api (introduction.md, printer.md, jsonrpc_notifications.md), not recorded from a device.",
+  "steps": [
+    {
+      "expect": "server.connection.identify",
+      "result": {
+        "connection_id": 1730000001
+      }
+    },
+    {
+      "expect": "printer.objects.subscribe",
+      "result": {
+        "eventtime": 91234.56,
+        "status": {
+          "webhooks": {
+            "state": "ready",
+            "state_message": "Printer is ready"
+          },
+          "print_stats": {
+            "filename": "plates/enclosure_clip.gcode",
+            "state": "printing",
+            "print_duration": 1150.2,
+            "total_duration": 1210.4,
+            "filament_used": 1402.7,
+            "message": "",
+            "info": {
+              "total_layer": 80,
+              "current_layer": 31
+            }
+          },
+          "display_status": {
+            "progress": 0.38,
+            "message": null
+          },
+          "extruder": {
+            "temperature": 249.7,
+            "target": 250.0,
+            "power": 0.61
+          },
+          "heater_bed": {
+            "temperature": 109.9,
+            "target": 110.0,
+            "power": 0.44
+          }
+        }
+      }
+    },
+    {
+      "push": {
+        "jsonrpc": "2.0",
+        "method": "notify_status_update",
+        "params": [
+          {
+            "display_status": {
+              "progress": 0.39
+            },
+            "extruder": {
+              "temperature": 250.1
+            }
+          },
+          91235.57
+        ]
+      }
+    },
+    {
+      "push": {
+        "jsonrpc": "2.0",
+        "method": "notify_klippy_shutdown"
+      }
+    },
+    {
+      "expect": "printer.objects.query",
+      "result": {
+        "eventtime": 91236.0,
+        "status": {
+          "webhooks": {
+            "state": "shutdown",
+            "state_message": "MCU 'mcu' shutdown: Timer too close"
+          }
+        }
+      }
+    },
+    {
+      "drop": true
+    },
+    {
+      "expect": "server.connection.identify",
+      "result": {
+        "connection_id": 1730000002
+      }
+    },
+    {
+      "expect": "printer.objects.subscribe",
+      "result": {
+        "eventtime": 91301.02,
+        "status": {
+          "webhooks": {
+            "state": "shutdown",
+            "state_message": "MCU 'mcu' shutdown: Timer too close"
+          },
+          "print_stats": {
+            "filename": "plates/enclosure_clip.gcode",
+            "state": "error",
+            "message": "MCU 'mcu' shutdown: Timer too close"
+          },
+          "display_status": {
+            "progress": 0.39,
+            "message": null
+          },
+          "extruder": {
+            "temperature": 231.4,
+            "target": 0.0,
+            "power": 0.0
+          },
+          "heater_bed": {
+            "temperature": 106.2,
+            "target": 0.0,
+            "power": 0.0
+          }
+        }
+      }
+    }
+  ]
+}

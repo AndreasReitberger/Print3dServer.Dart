@@ -1,0 +1,7 @@
+{
+  "request": {"method": "GET", "path": "/printer/objects/query", "query": {"print_stats": ""}},
+  "response": {"status": 200, "body": {"result": {
+    "eventtime": 91234.12,
+    "status": {"print_stats": {"filename": "plates/enclosure_clip.gcode", "total_duration": 1209.9, "print_duration": 1149.8, "filament_used": 1402.1, "state": "printing", "message": ""}}
+  }}}
+}
