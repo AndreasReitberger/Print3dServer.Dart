@@ -149,7 +149,21 @@ abstract final class OctoPrintParsing {
     final stream = resolveWebcamUri(base, webcam['streamUrl']);
     final snapshot = resolveWebcamUri(base, webcam['snapshotUrl']);
     if (stream == null && snapshot == null) return const [];
-    return [Webcam(name: 'Webcam', streamUri: stream, snapshotUri: snapshot)];
+    final flipH = webcam['flipH'] == true;
+    final flipV = webcam['flipV'] == true;
+    final rotate = webcam['rotate90'] == true;
+    return [
+      Webcam(
+        name: 'Webcam',
+        streamUri: stream,
+        snapshotUri: snapshot,
+        // OctoPrint turns the image 90° counter-clockwise.
+        rotation: rotate ? 270 : 0,
+        flipHorizontal: flipH,
+        flipVertical: flipV,
+        aspectRatio: parseAspectRatio(webcam['streamRatio']),
+      ),
+    ];
   }
 
   /// Newest temperatures of a push message (`temps`), or `null` if it

@@ -9,4 +9,5 @@ export 'src/moonraker_files.dart' hide gcodesPath;
 export 'src/moonraker_parsing.dart'
     show MoonrakerHistoryTotals, moonrakerPrinterId;
 export 'src/moonraker_session.dart';
+export 'src/moonraker_webcams.dart';
 export 'src/package_info.dart';

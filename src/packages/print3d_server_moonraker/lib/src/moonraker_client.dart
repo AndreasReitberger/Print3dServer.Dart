@@ -11,6 +11,7 @@ import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
+import 'package:print3d_server_moonraker/src/moonraker_webcams.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
 
 /// Moonraker connector (Klipper with Mainsail or Fluidd).
@@ -684,6 +685,53 @@ final class MoonrakerClient implements PrintServerControl {
     final result = await _result<Map<String, dynamic>>('server/webcams/list');
     return MoonrakerParsing.webcams(result, connection.baseUri);
   });
+
+  /// The webcam with the unique id [id] ([Webcam.id]), also if it is
+  /// disabled.
+  Future<Webcam> webcam(String id) => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('server/webcams/item', {
+      'uid': id,
+    });
+    return MoonrakerParsing.webcam(
+      result['webcam'] as Map<String, dynamic>,
+      connection.baseUri,
+    );
+  });
+
+  /// Lets Moonraker resolve the URLs of the webcam [id] and check whether
+  /// its snapshot can be loaded.
+  ///
+  /// The URLs are as seen from the server, so they can name `127.0.0.1`.
+  Future<MoonrakerWebcamTest> testWebcam(String id) => guardRest(() async {
+    final response = await _rest.post(
+      'server/webcams/test',
+      query: {'uid': id},
+    );
+    final result = MoonrakerParsing.result<Map<String, dynamic>>(
+      response.ensureSuccess().json,
+    );
+    return MoonrakerWebcamTest(
+      name: result['name'] as String? ?? '',
+      snapshotReachable: result['snapshot_reachable'] == true,
+      streamUri: resolveWebcamUri(connection.baseUri, result['stream_url']),
+      snapshotUri: resolveWebcamUri(connection.baseUri, result['snapshot_url']),
+    );
+  });
+
+  /// The enabled webcams whenever they change (`notify_webcams_changed`)
+  /// on [session].
+  Stream<List<Webcam>> webcamChanges(MoonrakerSession session) => session
+      .notifications
+      .where((n) => n.method == 'notify_webcams_changed')
+      .map(
+        (n) => switch (n.params) {
+          [final Map<String, dynamic> result, ...] => MoonrakerParsing.webcams(
+            result,
+            connection.baseUri,
+          ),
+          _ => const <Webcam>[],
+        },
+      );
 
   @override
   Future<void> close() async {

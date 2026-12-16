@@ -1,6 +1,6 @@
 name: print3d_server_prusalink
 description: "PrusaLink (Original Prusa MK4, MK3.9, XL, MINI, CORE One) client for print3d_server_core."
-version: 0.0.4
+version: 0.0.5
 repository: https://github.com/AndreasReitberger/Print3dServer.Dart
 publish_to: none
 resolution: workspace
@@ -15,7 +15,7 @@ dependencies:
       path: src
       ref: main
   http: ^1.6.0
-  print3d_server_core: ^0.0.11
+  print3d_server_core: ^0.0.12
 
 dev_dependencies:
   print3d_server_contract: ^0.0.1

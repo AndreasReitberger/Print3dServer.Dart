@@ -1,3 +1,12 @@
+## 0.0.12
+
+- Webcams carry uid, service, rotation, flips, target frame rate and
+  aspect ratio.
+- `webcam(id)` reads one webcam (also a disabled one), `testWebcam(id)`
+  lets Moonraker check it, `webcamChanges(session)` follows
+  `notify_webcams_changed`.
+- Requires `print3d_server_core` 0.0.12.
+
 ## 0.0.11
 
 - `uploadStream`: streamed multipart upload with progress and cancel.

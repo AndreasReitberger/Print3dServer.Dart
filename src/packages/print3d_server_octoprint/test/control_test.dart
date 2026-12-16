@@ -150,6 +150,23 @@ void main() {
       webcam.snapshotUri,
       Uri.parse('http://127.0.0.1:8080/?action=snapshot'),
     );
+    expect(webcam.rotation, 0);
+    expect(webcam.flipHorizontal, isFalse);
+
+    answer = (_) => {
+      'webcam': {
+        'streamUrl': '/webcam/?action=stream',
+        'flipH': true,
+        'flipV': true,
+        'rotate90': true,
+        'streamRatio': '16:9',
+      },
+    };
+    final turned = (await client().webcams()).single;
+    expect(turned.rotation, 270);
+    expect(turned.flipHorizontal, isTrue);
+    expect(turned.flipVertical, isTrue);
+    expect(turned.aspectRatio, 16 / 9);
 
     answer = (_) => {
       'webcam': {'webcamEnabled': false, 'streamUrl': '/webcam/'},

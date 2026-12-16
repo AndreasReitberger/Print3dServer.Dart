@@ -1,3 +1,9 @@
+## 0.0.12
+
+- `Webcam`: `id`, `service` (`WebcamService`), `rotation`,
+  `flipHorizontal`, `flipVertical`, `targetFps` and `aspectRatio`.
+- `parseAspectRatio` for `W:H` values.
+
 ## 0.0.11
 
 - `PrintServerControl.uploadStream`: uploads from a stream with a known
