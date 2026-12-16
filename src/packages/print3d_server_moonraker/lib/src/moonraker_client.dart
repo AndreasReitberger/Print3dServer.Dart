@@ -12,8 +12,11 @@ import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
 import 'package:print3d_server_moonraker/src/moonraker_history.dart';
 import 'package:print3d_server_moonraker/src/moonraker_job_queue.dart';
+import 'package:print3d_server_moonraker/src/moonraker_machine.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
+import 'package:print3d_server_moonraker/src/moonraker_power.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
+import 'package:print3d_server_moonraker/src/moonraker_updates.dart';
 import 'package:print3d_server_moonraker/src/moonraker_webcams.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
 
@@ -744,6 +747,149 @@ final class MoonrakerClient implements PrintServerControl {
   @override
   Future<void> setFanSpeed(double speed, {String? printerId}) =>
       sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  /// Hardware, operating system and services of the Moonraker host.
+  Future<MoonrakerSystemInfo> systemInfo() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('machine/system_info');
+    return MoonrakerSystemInfo.fromJson(
+      result['system_info'] as Map<String, dynamic>? ?? const {},
+    );
+  });
+
+  /// Current load of the Moonraker host.
+  Future<MoonrakerProcStats> procStats() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('machine/proc_stats');
+    return MoonrakerProcStats.fromJson(result);
+  });
+
+  /// Restarts the system service [service], one of
+  /// [MoonrakerSystemInfo.services] (for example `klipper`, `crowsnest`).
+  /// Restarting `moonraker` closes all connections for a while.
+  Future<void> restartService(String service) {
+    if (service.trim().isEmpty) {
+      throw ArgumentError.value(service, 'service', 'must not be empty');
+    }
+    return guardRest(
+      () => _post('machine/services/restart', {'service': service.trim()}),
+    );
+  }
+
+  /// Recent temperatures, targets, powers and fan speeds per sensor
+  /// (Klipper object name), for charts. With [includeMonitors] sensors
+  /// that may miss readings are included.
+  Future<Map<String, MoonrakerTemperatureHistory>> temperatureStore({
+    bool includeMonitors = false,
+  }) => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'server/temperature_store',
+      {'include_monitors': '$includeMonitors'},
+    );
+    return {
+      for (final MapEntry(:key, :value) in result.entries)
+        if (value is Map<String, dynamic>)
+          key: MoonrakerTemperatureHistory.fromJson(value),
+    };
+  });
+
+  /// Installed software and available updates, as last checked by
+  /// Moonraker.
+  Future<MoonrakerUpdateStatus> updateStatus() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>('machine/update/status');
+    return MoonrakerUpdateStatus.fromJson(result);
+  });
+
+  /// Lets Moonraker check for updates of [name], or of all software, and
+  /// returns the new status. Moonraker refuses while printing or updating.
+  Future<MoonrakerUpdateStatus> refreshUpdates({String? name}) =>
+      guardRest(() async {
+        final response = await _rest.post(
+          'machine/update/refresh',
+          body: name == null ? null : RestBody.json({'name': name}),
+        );
+        return MoonrakerUpdateStatus.fromJson(
+          MoonrakerParsing.result<Map<String, dynamic>>(
+            response.ensureSuccess().json,
+          ),
+        );
+      });
+
+  /// The configured power devices.
+  Future<List<MoonrakerPowerDevice>> powerDevices() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'machine/device_power/devices',
+    );
+    return [
+      for (final device
+          in (result['devices'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>())
+        MoonrakerPowerDevice.fromJson(device),
+    ];
+  });
+
+  /// Switches the power device [device] and returns its new state.
+  /// Moonraker refuses devices locked while printing.
+  Future<MoonrakerPowerState> setPower(
+    String device,
+    MoonrakerPowerAction action,
+  ) => guardRest(() async {
+    final response = await _rest.post(
+      'machine/device_power/device',
+      body: RestBody.json({'device': device, 'action': action.name}),
+    );
+    final result = MoonrakerParsing.result<Map<String, dynamic>>(
+      response.ensureSuccess().json,
+    );
+    return MoonrakerPowerState.parse(result[device]);
+  });
+
+  /// Host load updates (`notify_proc_stat_update`, about every second) on
+  /// [session].
+  Stream<MoonrakerProcStats> procStatChanges(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_proc_stat_update',
+      ).map(MoonrakerProcStats.fromJson);
+
+  /// Changed service states (`notify_service_state_changed`) on
+  /// [session].
+  Stream<Map<String, MoonrakerServiceState>> serviceStateChanges(
+    MoonrakerSession session,
+  ) => _notifications(session, 'notify_service_state_changed').map(
+    (json) => {
+      for (final MapEntry(:key, :value) in json.entries)
+        if (value is Map<String, dynamic>)
+          key: MoonrakerServiceState.fromJson(value),
+    },
+  );
+
+  /// The update status after each refresh (`notify_update_refreshed`) on
+  /// [session].
+  Stream<MoonrakerUpdateStatus> updateRefreshes(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_update_refreshed',
+      ).map(MoonrakerUpdateStatus.fromJson);
+
+  /// Power devices whose state changed (`notify_power_changed`) on
+  /// [session].
+  Stream<MoonrakerPowerDevice> powerChanges(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_power_changed',
+      ).map(MoonrakerPowerDevice.fromJson);
+
+  /// The first parameter of each [method] notification on [session].
+  Stream<Map<String, dynamic>> _notifications(
+    MoonrakerSession session,
+    String method,
+  ) => session.notifications
+      .where((n) => n.method == method)
+      .expand(
+        (n) => [
+          for (final p in n.params.take(1))
+            if (p is Map<String, dynamic>) p,
+        ],
+      );
 
   /// Content and state of the job queue.
   Future<MoonrakerJobQueue> jobQueue() => guardRest(() async {

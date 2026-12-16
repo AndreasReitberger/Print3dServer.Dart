@@ -1,3 +1,15 @@
+## 0.0.16
+
+- Machine: `systemInfo()` (`MoonrakerSystemInfo`, service states),
+  `procStats()` (`MoonrakerProcStats`), `restartService`,
+  `temperatureStore()` (`MoonrakerTemperatureHistory`) for charts.
+- Updates: `updateStatus()` and `refreshUpdates()` (`MoonrakerUpdateStatus`,
+  `MoonrakerSoftware.hasUpdate`); update actions come later.
+- Power devices: `powerDevices()`, `setPower` (`MoonrakerPowerDevice`,
+  `MoonrakerPowerState`, `MoonrakerPowerAction`).
+- Streams: `procStatChanges`, `serviceStateChanges`, `updateRefreshes`,
+  `powerChanges`.
+
 ## 0.0.15
 
 - Job queue: `jobQueue()`, `enqueue`, `dequeue`, `clearQueue`,
