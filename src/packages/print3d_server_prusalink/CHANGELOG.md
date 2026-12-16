@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Requires `print3d_server_core` 0.0.10.
+
 ## 0.0.2
 
 - Requires `print3d_server_core` 0.0.9; the contract tests come from the

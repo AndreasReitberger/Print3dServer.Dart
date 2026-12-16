@@ -1,3 +1,8 @@
+## 0.0.6
+
+- Requires `print3d_server_core` 0.0.10.
+- `Temperature.power` from the heaters' `output` (0 to 255).
+
 ## 0.0.5
 
 - Requires `print3d_server_core` 0.0.9; the contract tests come from the

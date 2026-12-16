@@ -1,3 +1,9 @@
+## 0.0.10
+
+- `Temperature.power`: heater power from 0 to 1.
+- `PrinterStatus.message`: message for the current state, for example the
+  reason of an error.
+
 ## 0.0.9
 
 - **Breaking:** the contract test suite moved to the new package

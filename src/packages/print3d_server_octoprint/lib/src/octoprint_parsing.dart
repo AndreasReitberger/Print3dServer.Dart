@@ -93,6 +93,11 @@ abstract final class OctoPrintParsing {
     return PrinterState.unknown;
   }
 
+  static String? _stateText(Map<String, dynamic>? printer) {
+    final text = (printer?['state'] as Map<String, dynamic>?)?['text'];
+    return text is String && text.isNotEmpty ? text : null;
+  }
+
   /// Temperatures of `/api/printer` (`tool0`, `bed`, `chamber`, ...).
   static List<Temperature> temperatures(Map<String, dynamic> printer) {
     final json = printer['temperature'];
@@ -133,6 +138,7 @@ abstract final class OctoPrintParsing {
       printDuration: active ? _seconds(progress?['printTime']) : null,
       remaining: active ? _seconds(progress?['printTimeLeft']) : null,
       temperatures: printer == null ? const [] : temperatures(printer),
+      message: state == PrinterState.error ? _stateText(printer) : null,
     );
   }
 

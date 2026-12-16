@@ -1,3 +1,10 @@
+## 0.0.9
+
+- Requires `print3d_server_core` 0.0.10.
+- `PrinterStatus.message`: Klipper's message after a shutdown or startup
+  error, otherwise `print_stats.message`; `Temperature.power` from the
+  heaters' `power`.
+
 ## 0.0.8
 
 - `KlippyState` (`disconnected`, `startup`, `ready`, `shutdown`, `error`)

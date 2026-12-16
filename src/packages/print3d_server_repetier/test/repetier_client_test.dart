@@ -94,6 +94,7 @@ void main() {
       expect(status.progress, closeTo(0.4237, 1e-9));
       expect(status.remaining!.inSeconds, 3124);
       expect(status.temperatures.map((t) => t.sensor), ['extruder0', 'bed']);
+      expect(status.temperatures.first.power, closeTo(120 / 255, 1e-9));
     });
 
     test('an offline printer needs no state request', () async {
