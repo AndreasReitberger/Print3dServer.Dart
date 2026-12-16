@@ -122,6 +122,29 @@ void main() {
     expect(requests.last.headers['print-after-upload'], '?0');
   });
 
+  test('stream upload reads the content and puts it', () async {
+    final progress = <int>[];
+    await client().uploadStream(
+      'usb/a.gcode',
+      Stream.fromIterable([
+        [1, 2],
+        [3],
+      ]),
+      length: 3,
+      onProgress: (sent, _) => progress.add(sent),
+    );
+    expect(sent(requests.last), 'PUT /api/v1/files/usb/a.gcode');
+    expect(requests.last.bodyBytes, [1, 2, 3]);
+    expect(progress, [2, 3]);
+  });
+
+  test('stream upload rejects content longer than length', () async {
+    await expectLater(
+      client().uploadStream('usb/a.gcode', Stream.value([1, 2]), length: 1),
+      throwsArgumentError,
+    );
+  });
+
   test('G-code, temperature and fan are unsupported', () async {
     final prusa = client();
     for (final call in [

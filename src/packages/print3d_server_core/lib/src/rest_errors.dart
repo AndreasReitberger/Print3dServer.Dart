@@ -28,6 +28,15 @@ extension RestExceptionMapping on RestException {
   );
 }
 
+/// A [RestCancelToken] that is cancelled when [cancel] completes, or
+/// `null` without [cancel].
+RestCancelToken? cancelTokenFor(Future<void>? cancel) {
+  if (cancel == null) return null;
+  final token = RestCancelToken();
+  cancel.then((_) => token.cancel(), onError: (_) => token.cancel()).ignore();
+  return token;
+}
+
 /// Runs [call] and rethrows a [RestException] as [PrintServerException].
 ///
 /// A [FormatException] or [TypeError] from parsing a response becomes a

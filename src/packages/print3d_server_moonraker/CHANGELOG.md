@@ -1,3 +1,8 @@
+## 0.0.11
+
+- `uploadStream`: streamed multipart upload with progress and cancel.
+- Requires `print3d_server_core` 0.0.11.
+
 ## 0.0.10
 
 - File management in the `gcodes` root: `directory()` lists one folder

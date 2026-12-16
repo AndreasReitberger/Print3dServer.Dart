@@ -211,17 +211,52 @@ final class OctoPrintClient implements PrintServerControl {
     Uint8List bytes, {
     String? printerId,
     bool startPrint = false,
+  }) => _upload(
+    path,
+    bytes.length,
+    (name) => RestFile.bytes('file', bytes, filename: name),
+    startPrint: startPrint,
+  );
+
+  @override
+  Future<RemoteFile> uploadStream(
+    String path,
+    Stream<List<int>> content, {
+    required int length,
+    String? printerId,
+    bool startPrint = false,
+    UploadProgress? onProgress,
+    Future<void>? cancel,
+  }) {
+    final tracked = trackUploadProgress(content, length, onProgress);
+    return _upload(
+      path,
+      length,
+      (name) =>
+          RestFile.stream('file', tracked, length: length, filename: name),
+      startPrint: startPrint,
+      cancel: cancel,
+    );
+  }
+
+  Future<RemoteFile> _upload(
+    String path,
+    int length,
+    RestFile Function(String name) file, {
+    required bool startPrint,
+    Future<void>? cancel,
   }) => guardRest(() async {
     final slash = path.lastIndexOf('/');
     final folder = slash < 0 ? '' : path.substring(0, slash);
     final name = path.substring(slash + 1);
     final response = await _rest.upload(
       'api/files/local',
-      files: [RestFile.bytes('file', bytes, filename: name)],
+      files: [file(name)],
       fields: {
         if (folder.isNotEmpty) 'path': folder,
         if (startPrint) 'print': 'true',
       },
+      cancelToken: cancelTokenFor(cancel),
     );
     final json = response.ensureSuccess().json! as Map<String, dynamic>;
     final local =
@@ -231,7 +266,7 @@ final class OctoPrintClient implements PrintServerControl {
     return RemoteFile(
       path: stored,
       name: local?['name'] as String? ?? name,
-      size: bytes.length,
+      size: length,
       group: folder.isEmpty ? null : folder,
     );
   });

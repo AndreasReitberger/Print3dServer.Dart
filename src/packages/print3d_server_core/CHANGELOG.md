@@ -1,3 +1,10 @@
+## 0.0.11
+
+- `PrintServerControl.uploadStream`: uploads from a stream with a known
+  length, reports progress (`UploadProgress`) and can be cancelled.
+- Helpers for connectors: `trackUploadProgress`, `readUploadContent` and
+  `cancelTokenFor`.
+
 ## 0.0.10
 
 - `Temperature.power`: heater power from 0 to 1.

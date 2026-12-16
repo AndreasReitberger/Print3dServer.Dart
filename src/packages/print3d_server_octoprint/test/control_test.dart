@@ -111,6 +111,28 @@ void main() {
     expect(multipart, contains('filename="clip.gcode"'));
   });
 
+  test('streams an upload with progress', () async {
+    answer = (_) => {
+      'done': true,
+      'files': {
+        'local': {'name': 'clip.gcode', 'path': 'clip.gcode'},
+      },
+    };
+    final progress = <int>[];
+    final file = await client().uploadStream(
+      'clip.gcode',
+      Stream.value(utf8.encode('G28\n')),
+      length: 4,
+      onProgress: (sent, _) => progress.add(sent),
+    );
+    expect(file.path, 'clip.gcode');
+    expect(file.size, 4);
+    expect(progress, [4]);
+    final multipart = latin1.decode(requests.single.bodyBytes);
+    expect(multipart, contains('filename="clip.gcode"'));
+    expect(multipart, contains('G28\n'));
+  });
+
   test('reads the webcam from the settings', () async {
     answer = (_) => {
       'webcam': {
