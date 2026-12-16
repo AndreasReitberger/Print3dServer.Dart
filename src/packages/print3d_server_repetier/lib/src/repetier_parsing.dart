@@ -1,4 +1,5 @@
 import 'package:print3d_server_core/print3d_server_core.dart';
+import 'package:print3d_server_repetier/src/repetier_files.dart';
 
 /// Parses Repetier-Server JSON into `print3d_server_core` models.
 ///
@@ -78,15 +79,51 @@ abstract final class RepetierParsing {
                 FilamentUsage(tool: i, lengthMm: usage[i].toDouble()),
             ]
           : [if (total != null) FilamentUsage(lengthMm: total)],
-      thumbnails: [
-        Thumbnail(
-          width: 0,
-          height: 0,
-          path:
-              'dyn/render_image?q=models&id=${json['id']}'
-              '&slug=${Uri.encodeQueryComponent(slug)}&t=l',
-        ),
-      ],
+      thumbnails: [renderImage('${json['id']}', slug, RepetierImageSize.large)],
+    );
+  }
+
+  /// Path prefix of the server-rendered model images.
+  static const renderImagePath = 'dyn/render_image';
+
+  /// The rendered image of the model [id] of the printer [slug] in [size].
+  ///
+  /// Width and height are not known in advance, so both are 0.
+  static Thumbnail renderImage(
+    String id,
+    String slug,
+    RepetierImageSize size,
+  ) => Thumbnail(
+    width: 0,
+    height: 0,
+    path:
+        '$renderImagePath?q=models&id=${Uri.encodeQueryComponent(id)}'
+        '&slug=${Uri.encodeQueryComponent(slug)}&t=${size.code}',
+  );
+
+  /// Throws a server error if [json] reports `"ok": false`.
+  static void checkOk(Object? json) {
+    if (json is Map<String, dynamic> && json['ok'] == false) {
+      throw const PrintServerException(
+        PrintServerErrorKind.server,
+        message: 'The server refused the request',
+      );
+    }
+  }
+
+  /// Group names of `listModelGroups` (`#` is the default group).
+  static List<String> groupNames(Object? json) =>
+      ((json! as Map<String, dynamic>)['groupNames'] as List<dynamic>? ??
+              const [])
+          .cast<String>();
+
+  /// Storage space of `freeSpace`.
+  static RepetierDiskSpace diskSpace(Object? json) {
+    final map = json! as Map<String, dynamic>;
+    return RepetierDiskSpace(
+      available: (map['available'] as num).toInt(),
+      capacity: (map['capacity'] as num).toInt(),
+      free: (map['free'] as num).toInt(),
     );
   }
 

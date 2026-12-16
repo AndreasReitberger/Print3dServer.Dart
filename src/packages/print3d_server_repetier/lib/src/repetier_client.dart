@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_repetier/src/package_info.dart';
+import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 
 /// Repetier-Server connector.
@@ -21,6 +22,11 @@ import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 /// (`copyModel`, `stopJob`, `continueJob`, `send`, temperatures, fans) and
 /// the model upload; heaters are `extruder0`, ..., `bed`, `bed1`, ... as
 /// reported in the status.
+///
+/// File management beyond the interface: [thumbnails] and [thumbnailBytes]
+/// for the server-rendered images, [deleteFile], model groups
+/// ([modelGroups], [createModelGroup], [deleteModelGroup], [moveToGroup])
+/// and [freeSpace].
 final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
@@ -66,6 +72,7 @@ final class RepetierClient implements PrintServerControl {
     PrintServerCapability.files,
     PrintServerCapability.fileMetadata,
     PrintServerCapability.thumbnails,
+    PrintServerCapability.download,
     PrintServerCapability.status,
     PrintServerCapability.liveStatus,
     PrintServerCapability.multiplePrinters,
@@ -254,14 +261,15 @@ final class RepetierClient implements PrintServerControl {
   static const _listPrinterId = 1;
   static const _stateListId = 2;
 
+  /// The Repetier model id of [file], or an [ArgumentError].
+  static int _modelId(RemoteFile file) =>
+      int.tryParse(file.serverId ?? '') ??
+      (throw ArgumentError.value(file, 'file', 'has no Repetier model id'));
+
   @override
   Future<void> startPrint(RemoteFile file) => guardRest(() async {
-    final id = int.tryParse(file.serverId ?? '');
-    if (id == null) {
-      throw ArgumentError.value(file, 'file', 'has no Repetier model id');
-    }
     await _command(await _slug(file.printerId), 'copyModel', {
-      'id': id,
+      'id': _modelId(file),
       'autostart': true,
     });
   });
@@ -399,11 +407,113 @@ final class RepetierClient implements PrintServerControl {
     return RepetierParsing.webcams(config, connection.baseUri);
   });
 
+  /// Downloads the G-code of [file] (`printer/model/<slug>?a=download`).
   @override
-  Future<Uint8List> download(RemoteFile file) async =>
-      throw const PrintServerException.unsupported(
-        PrintServerCapability.download,
+  Future<Uint8List> download(RemoteFile file) {
+    final id = _modelId(file);
+    return guardRest(() async {
+      final slug = await _slug(file.printerId);
+      final response = await _rest.download(
+        'printer/model/${Uri.encodeComponent(slug)}',
+        query: {'a': 'download', 'id': '$id'},
       );
+      return response.ensureSuccess().bodyBytes;
+    });
+  }
+
+  /// Server-rendered images of [file] (`dyn/render_image`), smallest first.
+  ///
+  /// The paths need authentication; load them with [thumbnailBytes].
+  Future<List<Thumbnail>> thumbnails(RemoteFile file) {
+    final id = _modelId(file);
+    return guardRest(() async {
+      final slug = await _slug(file.printerId);
+      return [
+        for (final size in RepetierImageSize.values)
+          RepetierParsing.renderImage('$id', slug, size),
+      ];
+    });
+  }
+
+  /// Image bytes of [thumbnail] from [fileMetadata] or [thumbnails],
+  /// downloaded with this client's authentication (the API key header), so
+  /// the app never builds image URLs that contain the key.
+  ///
+  /// Throws an [ArgumentError] for paths outside `dyn/render_image`.
+  Future<Uint8List> thumbnailBytes(Thumbnail thumbnail) {
+    final bytes = thumbnail.bytes;
+    if (bytes != null) return Future.syncValue(bytes);
+    final path = thumbnail.path;
+    final uri = path == null ? null : Uri.tryParse(path);
+    if (uri == null ||
+        uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.path != RepetierParsing.renderImagePath) {
+      throw ArgumentError.value(path, 'thumbnail', 'is not a render image');
+    }
+    return guardRest(() async {
+      final response = await _rest.download(
+        RepetierParsing.renderImagePath,
+        query: uri.queryParameters,
+      );
+      return response.ensureSuccess().bodyBytes;
+    });
+  }
+
+  /// Deletes the model [file] (`removeModel`).
+  Future<void> deleteFile(RemoteFile file) {
+    final id = _modelId(file);
+    return guardRest(() async {
+      final json = await _command(await _slug(file.printerId), 'removeModel', {
+        'id': id,
+      });
+      RepetierParsing.checkOk(json);
+    });
+  }
+
+  /// Names of the model groups of the printer [printerId]
+  /// (`listModelGroups`); `#` is the default group.
+  Future<List<String>> modelGroups({String? printerId}) => guardRest(
+    () async => RepetierParsing.groupNames(
+      await _command(await _slug(printerId), 'listModelGroups'),
+    ),
+  );
+
+  /// Creates the model group [name] (`addModelGroup`).
+  Future<void> createModelGroup(String name, {String? printerId}) =>
+      _groupCommand('addModelGroup', {'groupName': name}, printerId);
+
+  /// Deletes the model group [name] (`delModelGroup`); its models move to
+  /// the default group.
+  Future<void> deleteModelGroup(String name, {String? printerId}) =>
+      _groupCommand('delModelGroup', {'groupName': name}, printerId);
+
+  /// Moves the model [file] into the group [group]
+  /// (`moveModelFileToGroup`); `#` is the default group.
+  Future<void> moveToGroup(RemoteFile file, String group) {
+    final id = _modelId(file);
+    return _groupCommand('moveModelFileToGroup', {
+      'groupName': group,
+      'id': id,
+    }, file.printerId);
+  }
+
+  Future<void> _groupCommand(
+    String action,
+    Map<String, Object?> data,
+    String? printerId,
+  ) => guardRest(() async {
+    RepetierParsing.checkOk(
+      await _command(await _slug(printerId), action, data),
+    );
+  });
+
+  /// Storage space of the server (`freeSpace`).
+  Future<RepetierDiskSpace> freeSpace({String? printerId}) => guardRest(
+    () async => RepetierParsing.diskSpace(
+      await _command(await _slug(printerId), 'freeSpace'),
+    ),
+  );
 
   @override
   Future<void> close() async {

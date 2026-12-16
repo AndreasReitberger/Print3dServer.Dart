@@ -25,6 +25,7 @@ void main() {
         printerIds: ['prusa_mk4', 'ender_3'],
         minFiles: 2,
         metadataPath: 'parts/bracket',
+        downloadPath: 'parts/bracket',
       ),
     },
   );
