@@ -2,6 +2,7 @@
 /// `print3d_server_core` interface.
 library;
 
+export 'src/klipper_control.dart';
 export 'src/klipper_objects.dart';
 export 'src/klippy_state.dart';
 export 'src/moonraker_client.dart';

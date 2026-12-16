@@ -1,3 +1,14 @@
+## 0.0.14
+
+- Klipper control: `emergencyStop`, `hostRestart`, `firmwareRestart`,
+  `home` (`KlipperAxis`), `moveToolhead` (inside `SAVE_GCODE_STATE`),
+  `setSpeedFactor` (`M220`), `setFlowFactor` (`M221`), `setFan`
+  (`SET_FAN_SPEED` for `fan_generic`).
+- Macros: `macros()` with descriptions (`KlipperMacro`), `runMacro` with
+  validated parameters.
+- Console: `gcodeStore` (`KlipperGcodeLine`), `gcodeResponses(session)`;
+  `queryEndstops`.
+
 ## 0.0.13
 
 - History: `job(id)` reads one job, `deleteJob(id)` and `clearHistory()`

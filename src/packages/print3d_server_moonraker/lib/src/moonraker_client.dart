@@ -6,6 +6,7 @@ import 'package:ar_rest_api_client/ar_rest_api_client.dart'
 import 'package:http/http.dart' as http;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
+import 'package:print3d_server_moonraker/src/klipper_control.dart';
 import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
@@ -742,6 +743,147 @@ final class MoonrakerClient implements PrintServerControl {
   @override
   Future<void> setFanSpeed(double speed, {String? printerId}) =>
       sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  /// Stops the printer at once (like `M112`): Klipper shuts down and
+  /// needs a [firmwareRestart] afterwards.
+  Future<void> emergencyStop() =>
+      guardRest(() => _post('printer/emergency_stop'));
+
+  /// Reloads Klipper and its configuration without resetting the MCUs
+  /// (`RESTART`).
+  Future<void> hostRestart() => guardRest(() => _post('printer/restart'));
+
+  /// Restarts Klipper and resets the MCUs (`FIRMWARE_RESTART`), for
+  /// example after an [emergencyStop].
+  Future<void> firmwareRestart() =>
+      guardRest(() => _post('printer/firmware_restart'));
+
+  /// Homes [axes], or all axes if [axes] is empty (`G28`).
+  Future<void> home([Set<KlipperAxis> axes = const {}]) => sendGcode(
+    [
+      'G28',
+      for (final axis in KlipperAxis.values)
+        if (axes.contains(axis)) axis.name.toUpperCase(),
+    ].join(' '),
+  );
+
+  /// Moves the toolhead by (or with [relative] `false` to) [x], [y], [z]
+  /// in mm and extrudes [e] mm (negative retracts), with [feedrate] in
+  /// mm/s.
+  ///
+  /// The move runs between `SAVE_GCODE_STATE` and `RESTORE_GCODE_STATE`,
+  /// so the positioning mode of a print is kept. Throws an
+  /// [ArgumentError] without any axis or for values that are not finite.
+  Future<void> moveToolhead({
+    double? x,
+    double? y,
+    double? z,
+    double? e,
+    double? feedrate,
+    bool relative = true,
+  }) => sendGcode(
+    moveScript(x: x, y: y, z: z, e: e, feedrate: feedrate, relative: relative),
+  );
+
+  /// Sets the speed factor, 1 meaning 100 % (`M220`).
+  Future<void> setSpeedFactor(double factor) =>
+      sendGcode('M220 S${_percent(factor, 'factor')}');
+
+  /// Sets the flow (extrusion) factor, 1 meaning 100 % (`M221`).
+  Future<void> setFlowFactor(double factor) =>
+      sendGcode('M221 S${_percent(factor, 'factor')}');
+
+  static int _percent(double factor, String name) {
+    if (!(factor > 0 && factor <= 10)) {
+      throw ArgumentError.value(factor, name, 'must be above 0 and up to 10');
+    }
+    return (factor * 100).round();
+  }
+
+  /// Sets the `fan_generic` fan [fan] (for example `fan_generic exhaust`
+  /// or `exhaust`) to [speed] from 0 to 1 (`SET_FAN_SPEED`). The part
+  /// cooling fan is set with [setFanSpeed].
+  Future<void> setFan(String fan, double speed) {
+    if (!(speed >= 0 && speed <= 1)) {
+      throw ArgumentError.value(speed, 'speed', 'must be from 0 to 1');
+    }
+    final name = gcodeWord(fan.trim().split(' ').last, 'fan');
+    return sendGcode(
+      'SET_FAN_SPEED FAN=$name SPEED=${speed.toStringAsFixed(2)}',
+    );
+  }
+
+  /// The G-code macros of Klipper with their descriptions
+  /// (`printer/objects/list` and `printer/gcode/help`).
+  Future<List<KlipperMacro>> macros() async {
+    final objects = await printerObjects();
+    final help = await guardRest(
+      () => _result<Map<String, dynamic>>('printer/gcode/help'),
+    );
+    return [
+      for (final name in objects.macros)
+        KlipperMacro(
+          name,
+          description:
+              help[name.toUpperCase()] as String? ?? help[name] as String?,
+        ),
+    ];
+  }
+
+  /// Runs the macro [macro] with [params] (`NAME KEY=value`).
+  ///
+  /// Throws an [ArgumentError] for names or values that could inject
+  /// G-code.
+  Future<void> runMacro(
+    String macro, [
+    Map<String, Object> params = const {},
+  ]) => sendGcode(macroCall(macro, params));
+
+  /// The last [count] lines (all if `null`) of the console history that
+  /// Moonraker keeps, oldest first.
+  Future<List<KlipperGcodeLine>> gcodeStore({int? count}) =>
+      guardRest(() async {
+        final result = await _result<Map<String, dynamic>>(
+          'server/gcode_store',
+          {'count': ?count},
+        );
+        return [
+          for (final line
+              in (result['gcode_store'] as List<dynamic>? ?? const [])
+                  .whereType<Map<String, dynamic>>())
+            KlipperGcodeLine(
+              message: line['message'] as String? ?? '',
+              time:
+                  MoonrakerParsing.unixDate(line['time']) ??
+                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+              type: line['type'] == 'command'
+                  ? KlipperGcodeLineType.command
+                  : KlipperGcodeLineType.response,
+            ),
+        ];
+      });
+
+  /// Answers of Klipper to G-code (`notify_gcode_response`) on [session].
+  Stream<String> gcodeResponses(MoonrakerSession session) => session
+      .notifications
+      .where((n) => n.method == 'notify_gcode_response')
+      .expand(
+        (n) => [
+          for (final p in n.params)
+            if (p is String) p,
+        ],
+      );
+
+  /// Whether each endstop is triggered (`printer/query_endstops/status`).
+  Future<Map<String, bool>> queryEndstops() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'printer/query_endstops/status',
+    );
+    return {
+      for (final MapEntry(:key, :value) in result.entries)
+        key: '$value'.toUpperCase() == 'TRIGGERED',
+    };
+  });
 
   @override
   Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
