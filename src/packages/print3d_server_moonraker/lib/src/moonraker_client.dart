@@ -11,6 +11,7 @@ import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
 import 'package:print3d_server_moonraker/src/moonraker_history.dart';
+import 'package:print3d_server_moonraker/src/moonraker_integrations.dart';
 import 'package:print3d_server_moonraker/src/moonraker_job_queue.dart';
 import 'package:print3d_server_moonraker/src/moonraker_machine.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
@@ -747,6 +748,188 @@ final class MoonrakerClient implements PrintServerControl {
   @override
   Future<void> setFanSpeed(double speed, {String? printerId}) =>
       sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  /// Temperature presets stored by Mainsail and Fluidd in Moonraker's
+  /// database; empty if neither frontend stored any.
+  Future<List<MoonrakerTemperaturePreset>> temperaturePresets() async {
+    final mainsail = await _databaseItem('mainsail', 'presets');
+    final fluidd = await _databaseItem(
+      'fluidd',
+      'uiSettings.dashboard.tempPresets',
+    );
+    final mainsailPresets = mainsail is Map<String, dynamic>
+        ? mainsail['presets']
+        : null;
+    return [
+      if (mainsailPresets is Map<String, dynamic>)
+        for (final MapEntry(:key, :value) in mainsailPresets.entries)
+          if (value is Map<String, dynamic>)
+            MoonrakerTemperaturePreset.fromJson(
+              value,
+              MoonrakerPresetSource.mainsail,
+              id: key,
+            ),
+      if (fluidd is List)
+        for (final value in fluidd.whereType<Map<String, dynamic>>())
+          MoonrakerTemperaturePreset.fromJson(
+            value,
+            MoonrakerPresetSource.fluidd,
+          ),
+    ];
+  }
+
+  /// The value of [key] in [namespace], or `null` if it does not exist.
+  Future<Object?> _databaseItem(String namespace, String key) async {
+    try {
+      final result = await guardRest(
+        () => _result<Map<String, dynamic>>('server/database/item', {
+          'namespace': namespace,
+          'key': key,
+        }),
+      );
+      return result['value'];
+    } on PrintServerException catch (e) {
+      if (e.kind == PrintServerErrorKind.notFound) return null;
+      rethrow;
+    }
+  }
+
+  /// Sets the target temperatures of [preset] and then runs its G-code,
+  /// like the frontends do.
+  Future<void> runPreset(MoonrakerTemperaturePreset preset) async {
+    for (final MapEntry(:key, :value) in preset.targets.entries) {
+      await setTemperature(key, value);
+    }
+    final gcode = preset.gcode;
+    if (gcode != null) await sendGcode(gcode);
+  }
+
+  /// State of the Spoolman integration. Fails with kind `notFound` if
+  /// `[spoolman]` is not configured.
+  Future<MoonrakerSpoolmanStatus> spoolmanStatus() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'server/spoolman/status',
+    );
+    return MoonrakerSpoolmanStatus.fromJson(result);
+  });
+
+  /// Tracks filament usage on the spool [spoolId], or stops tracking with
+  /// `null`. Returns the active spool id.
+  Future<int?> setActiveSpool(int? spoolId) => guardRest(() async {
+    final response = await _rest.post(
+      'server/spoolman/spool_id',
+      body: RestBody.json({'spool_id': spoolId}),
+    );
+    final result = MoonrakerParsing.result<Map<String, dynamic>>(
+      response.ensureSuccess().json,
+    );
+    return (result['spool_id'] as num?)?.toInt();
+  });
+
+  /// The spool [id] from Spoolman (through Moonraker's proxy).
+  Future<MoonrakerSpool> spool(int id) async {
+    final json = await _spoolman('GET', '/v1/spool/$id');
+    return MoonrakerSpool.fromJson(json! as Map<String, dynamic>);
+  }
+
+  /// The spools of Spoolman, without archived ones unless [archived].
+  Future<List<MoonrakerSpool>> spools({bool archived = false}) async {
+    final json = await _spoolman(
+      'GET',
+      '/v1/spool',
+      query: 'allow_archived=$archived',
+    );
+    return [
+      for (final spool
+          in (json as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>())
+        MoonrakerSpool.fromJson(spool),
+    ];
+  }
+
+  Future<Object?> _spoolman(String method, String path, {String? query}) =>
+      guardRest(() async {
+        final response = await _rest.post(
+          'server/spoolman/proxy',
+          body: RestBody.json({
+            'use_v2_response': true,
+            'request_method': method,
+            'path': path,
+            'query': ?query,
+          }),
+        );
+        final result = MoonrakerParsing.result<Map<String, dynamic>>(
+          response.ensureSuccess().json,
+        );
+        final error = result['error'];
+        if (error is Map<String, dynamic>) {
+          final status = (error['status_code'] as num?)?.toInt();
+          throw PrintServerException(
+            switch (status) {
+              404 => PrintServerErrorKind.notFound,
+              401 => PrintServerErrorKind.unauthorized,
+              403 => PrintServerErrorKind.forbidden,
+              _ => PrintServerErrorKind.server,
+            },
+            message: 'Spoolman $method $path: ${error['message']}',
+            statusCode: status,
+          );
+        }
+        return result['response'];
+      });
+
+  /// Announcements of Moonraker, without dismissed ones unless
+  /// [includeDismissed].
+  Future<List<MoonrakerAnnouncement>> announcements({
+    bool includeDismissed = false,
+  }) => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'server/announcements/list',
+      {'include_dismissed': '$includeDismissed'},
+    );
+    return _announcements(result);
+  });
+
+  static List<MoonrakerAnnouncement> _announcements(
+    Map<String, dynamic> json,
+  ) => [
+    for (final entry
+        in (json['entries'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>())
+      MoonrakerAnnouncement.fromJson(entry),
+  ];
+
+  /// Dismisses the announcement [id]; with [wakeAfter] it shows again
+  /// after that time.
+  Future<void> dismissAnnouncement(String id, {Duration? wakeAfter}) =>
+      guardRest(
+        () => _post('server/announcements/dismiss', {
+          'entry_id': id,
+          'wake_time': ?wakeAfter?.inSeconds,
+        }),
+      );
+
+  /// The active spool id whenever it changes (`notify_active_spool_set`)
+  /// on [session].
+  Stream<int?> activeSpoolChanges(MoonrakerSession session) => _notifications(
+    session,
+    'notify_active_spool_set',
+  ).map((json) => (json['spool_id'] as num?)?.toInt());
+
+  /// Whether Moonraker is connected to Spoolman, on each change
+  /// (`notify_spoolman_status_changed`) on [session].
+  Stream<bool> spoolmanConnectionChanges(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_spoolman_status_changed',
+      ).map((json) => json['spoolman_connected'] == true);
+
+  /// The current announcements after each update
+  /// (`notify_announcement_update`) on [session].
+  Stream<List<MoonrakerAnnouncement>> announcementUpdates(
+    MoonrakerSession session,
+  ) =>
+      _notifications(session, 'notify_announcement_update').map(_announcements);
 
   /// Hardware, operating system and services of the Moonraker host.
   Future<MoonrakerSystemInfo> systemInfo() => guardRest(() async {
