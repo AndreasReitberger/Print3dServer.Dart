@@ -4,6 +4,7 @@ import 'package:ar_rest_api_client/ar_rest_api_client.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
+import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/package_info.dart';
 
@@ -50,7 +51,17 @@ final class MoonrakerStatus {
     required this.klippyReady,
     required this.objects,
     this.snapshot = false,
+    this.klippyState = KlippyState.unknown,
+    this.klippyMessage,
   });
+
+  /// Klippy's state: from the subscription, the `webhooks` object (if
+  /// subscribed) and Klippy notifications.
+  final KlippyState klippyState;
+
+  /// Klipper's message for [klippyState], for example the reason of a
+  /// shutdown.
+  final String? klippyMessage;
 
   /// Whether Klipper is connected and ready. While it is not, [objects]
   /// is empty.
@@ -130,6 +141,8 @@ final class MoonrakerSession {
   Map<String, List<String>?>? _objects;
   final _objectState = <String, Map<String, dynamic>>{};
   var _klippyReady = false;
+  KlippyState _klippyState = KlippyState.unknown;
+  String? _klippyMessage;
   var _subscribeGeneration = 0;
 
   /// Current state.
@@ -232,6 +245,7 @@ final class MoonrakerSession {
     final generation = ++_subscribeGeneration;
     Map<String, dynamic>? result;
     var ready = true;
+    String? failure;
     try {
       final answer = await _send('printer.objects.subscribe', {
         'objects': objects,
@@ -244,12 +258,21 @@ final class MoonrakerSession {
         rethrow;
       }
       ready = false;
+      failure = e.message;
     }
     if (generation != _subscribeGeneration) return _currentStatus();
     _klippyReady = ready;
     _objectState.clear();
     if (result != null) {
       MoonrakerParsing.mergeStatus(_objectState, result['status']);
+    }
+    if (ready) {
+      _klippyState = KlippyState.ready;
+      _klippyMessage = null;
+      _readWebhooks();
+    } else {
+      _klippyState = KlippyState.disconnected;
+      _klippyMessage = failure;
     }
     final status = _currentStatus(snapshot: true);
     _emitStatus(status);
@@ -263,7 +286,43 @@ final class MoonrakerSession {
         key: Map<String, dynamic>.unmodifiable(value),
     }),
     snapshot: snapshot,
+    klippyState: _klippyState,
+    klippyMessage: _klippyMessage,
   );
+
+  /// Takes Klippy's state and message from a subscribed `webhooks` object.
+  void _readWebhooks() {
+    final webhooks = _objectState['webhooks'];
+    if (webhooks == null) return;
+    if (webhooks.containsKey('state')) {
+      _klippyState = KlippyState.fromName(webhooks['state']);
+    }
+    final message = webhooks['state_message'];
+    if (message is String) _klippyMessage = message.isEmpty ? null : message;
+  }
+
+  /// Reads the message of a shutdown (Klipper still answers queries).
+  Future<void> _readShutdownMessage() async {
+    try {
+      final result = await _send('printer.objects.query', {
+        'objects': {'webhooks': null},
+      });
+      if (result is! Map<String, dynamic> ||
+          _klippyState != KlippyState.shutdown) {
+        return;
+      }
+      final webhooks =
+          (result['status'] as Map<String, dynamic>?)?['webhooks']
+              as Map<String, dynamic>?;
+      final message = webhooks?['state_message'];
+      if (message is String && message.isNotEmpty) {
+        _klippyMessage = message;
+        _emitStatus(_currentStatus(snapshot: true));
+      }
+    } on PrintServerException {
+      // The message is optional.
+    }
+  }
 
   void _emitStatus(MoonrakerStatus status) {
     if (!_status.isClosed) _status.add(status);
@@ -386,16 +445,29 @@ final class MoonrakerSession {
           )
           when _klippyReady && _objects != null:
         MoonrakerParsing.mergeStatus(_objectState, changes);
+        if (changes is Map<String, dynamic> && changes['webhooks'] != null) {
+          _readWebhooks();
+        }
         _emitStatus(_currentStatus());
-      case MoonrakerNotification(method: 'notify_klippy_ready')
-          when isReady && _objects != null:
-        unawaited(_subscribeNow().then((_) {}, onError: (_) {}));
+      case MoonrakerNotification(method: 'notify_klippy_ready'):
+        if (_objects == null) {
+          _klippyState = KlippyState.ready;
+          _klippyMessage = null;
+        } else if (isReady) {
+          unawaited(_subscribeNow().then((_) {}, onError: (_) {}));
+        }
       case MoonrakerNotification(
         method: 'notify_klippy_disconnected' || 'notify_klippy_shutdown',
       ):
+        final shutdown = notification.method == 'notify_klippy_shutdown';
         _klippyReady = false;
+        _klippyState = shutdown
+            ? KlippyState.shutdown
+            : KlippyState.disconnected;
+        _klippyMessage = null;
         _objectState.clear();
         if (_objects != null) _emitStatus(_currentStatus(snapshot: true));
+        if (shutdown && isReady) unawaited(_readShutdownMessage());
     }
     if (!_notifications.isClosed) _notifications.add(notification);
   }

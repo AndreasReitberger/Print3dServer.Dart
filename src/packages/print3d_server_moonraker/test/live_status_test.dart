@@ -135,6 +135,9 @@ void main() {
     );
     expect((await statuses.next).state, PrinterState.idle);
 
+    socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_shutdown'});
+    expect((await statuses.next).state, PrinterState.error);
+
     socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_disconnected'});
     expect((await statuses.next).state, PrinterState.offline);
     await statuses.cancel(immediate: true);

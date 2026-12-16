@@ -1,3 +1,15 @@
+## 0.0.8
+
+- `KlippyState` (`disconnected`, `startup`, `ready`, `shutdown`, `error`)
+  and `klippyStatus()`: Klippy's state with Klipper's message from
+  `server/info` and `printer/info`.
+- `MoonrakerStatus.klippyState` and `klippyMessage`: tracked from the
+  subscription, a subscribed `webhooks` object and Klippy notifications;
+  after `notify_klippy_shutdown` the session reads the shutdown message.
+- `status()` and `watch()` subscribe to `webhooks` and report a Klipper
+  shutdown or startup error as `PrinterState.error` (was `offline`); a
+  disconnected or starting Klipper stays `offline`.
+
 ## 0.0.7
 
 - `printerObjects()` lists Klipper's objects (`printer/objects/list`) as
