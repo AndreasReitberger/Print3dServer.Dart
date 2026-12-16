@@ -26,6 +26,7 @@ void main() {
         minFiles: 2,
         metadataPath: 'parts/bracket',
         downloadPath: 'parts/bracket',
+        jobCount: 5,
       ),
     },
   );

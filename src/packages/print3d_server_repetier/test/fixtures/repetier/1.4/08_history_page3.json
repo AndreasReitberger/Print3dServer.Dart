@@ -1,0 +1,36 @@
+{
+ "request": {
+  "method": "POST",
+  "path": "/printer/api/prusa_mk4",
+  "query": {
+   "a": "historyList",
+   "data": "{\"allPrinter\":true,\"limit\":2,\"page\":0,\"slug\":\"prusa_mk4\",\"start\":4,\"uuid\":\"\"}"
+  }
+ },
+ "response": {
+  "status": 200,
+  "body": {
+   "list": [
+    {
+     "computedTime": 3600.0,
+     "costs": 1.02,
+     "endTime": 1794000000.0,
+     "filament": 3100.0,
+     "filename": "hook.gcode",
+     "id": 5,
+     "month": 11,
+     "notes": "",
+     "pauseTime": 0,
+     "printerName": "Prusa MK4",
+     "printerSlug": "prusa_mk4",
+     "printerUUID": "00000000-0000-4000-8000-000000000001",
+     "report": "",
+     "startTime": 1793996000.0,
+     "status": 1,
+     "username": "demo",
+     "year": 2026
+    }
+   ]
+  }
+ }
+}

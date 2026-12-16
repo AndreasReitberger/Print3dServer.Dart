@@ -9,6 +9,7 @@ import 'package:print3d_server_core/print3d_server_core.dart'
 import 'package:print3d_server_repetier/src/package_info.dart';
 import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
+import 'package:print3d_server_repetier/src/repetier_history.dart';
 import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 
 /// Repetier-Server connector.
@@ -16,8 +17,9 @@ import 'package:print3d_server_repetier/src/repetier_parsing.dart';
 /// Authenticates with `credentials.apiKey` in the `x-api-key` header (the
 /// documented alternative to the `apikey` query parameter, which proxies
 /// may log). Models (files) are stored per printer; pass a printer slug as
-/// `printerId`. Repetier-Server offers no job history in its API that this
-/// connector uses yet, so `jobHistory` is not offered.
+/// `printerId`. The job history comes from `historyList`; [history],
+/// [historySummary], [historyReport] and [deleteHistoryEntry] give the
+/// Repetier-specific parts.
 ///
 /// Printer control ([PrintServerControl]) uses the printer API actions
 /// (`copyModel`, `stopJob`, `continueJob`, `send`, temperatures, fans) and
@@ -78,6 +80,7 @@ final class RepetierClient implements PrintServerControl {
     PrintServerCapability.fileMetadata,
     PrintServerCapability.thumbnails,
     PrintServerCapability.download,
+    PrintServerCapability.jobHistory,
     PrintServerCapability.status,
     PrintServerCapability.liveStatus,
     PrintServerCapability.multiplePrinters,
@@ -166,15 +169,126 @@ final class RepetierClient implements PrintServerControl {
         return null;
       });
 
+  /// Jobs of the history, newest first, paged by an offset cursor.
+  ///
+  /// Without [printerId] the jobs of all printers are listed. Paging stops
+  /// at the first job that started before [since].
   @override
   Future<Page<PrintJob>> jobHistory({
     String? printerId,
     DateTime? since,
     int limit = 50,
     String? cursor,
-  }) async => throw const PrintServerException.unsupported(
-    PrintServerCapability.jobHistory,
-  );
+  }) {
+    RangeError.checkValueInInterval(limit, 1, 1000, 'limit');
+    final start = cursor == null ? 0 : int.tryParse(cursor);
+    if (start == null || start < 0) {
+      throw ArgumentError.value(cursor, 'cursor', 'is not a history offset');
+    }
+    return guardRest(() async {
+      final entries = await _historyPage(printerId, start, limit);
+      final jobs = [for (final e in entries) e.job];
+      final kept = since == null
+          ? jobs
+          : [
+              for (final job in jobs)
+                if (job.startedAt == null || !job.startedAt!.isBefore(since))
+                  job,
+            ];
+      final more = entries.length == limit && kept.length == jobs.length;
+      return Page(kept, nextCursor: more ? '${start + limit}' : null);
+    });
+  }
+
+  /// Entries of the history with all Repetier fields, newest first,
+  /// [limit] entries from the offset [start]. Without [printerId] the jobs
+  /// of all printers are listed.
+  Future<List<RepetierHistoryEntry>> history({
+    String? printerId,
+    int start = 0,
+    int limit = 50,
+  }) {
+    RangeError.checkNotNegative(start, 'start');
+    RangeError.checkValueInInterval(limit, 1, 1000, 'limit');
+    return guardRest(() => _historyPage(printerId, start, limit));
+  }
+
+  Future<List<RepetierHistoryEntry>> _historyPage(
+    String? printerId,
+    int start,
+    int limit,
+  ) async {
+    final slug = await _slug(printerId);
+    final json = await _command(slug, 'historyList', {
+      'allPrinter': printerId == null,
+      'limit': limit,
+      'page': 0,
+      'slug': slug,
+      'start': start,
+      'uuid': '',
+    });
+    final list = (json! as Map<String, dynamic>)['list'] as List<dynamic>?;
+    final entries = [
+      for (final e in (list ?? const []).cast<Map<String, dynamic>>())
+        RepetierParsing.historyEntry(e),
+    ];
+    return entries..sort((a, b) {
+      final aStart = a.job.startedAt;
+      final bStart = b.job.startedAt;
+      if (aStart == null || bStart == null) return 0;
+      return bStart.compareTo(aStart);
+    });
+  }
+
+  /// Monthly statistics of [year] (`historySummary`); without [printerId]
+  /// for all printers.
+  Future<List<RepetierHistorySummary>> historySummary(
+    int year, {
+    String? printerId,
+  }) => guardRest(() async {
+    final slug = await _slug(printerId);
+    final json = await _command(slug, 'historySummary', {
+      'allPrinter': printerId == null,
+      'slug': slug,
+      'year': year,
+    });
+    final list = (json! as Map<String, dynamic>)['list'] as List<dynamic>?;
+    return [
+      for (final e in (list ?? const []).cast<Map<String, dynamic>>())
+        RepetierParsing.historySummary(e),
+    ];
+  });
+
+  /// Deletes the history entry [id] (`historyDeleteEntry`).
+  Future<void> deleteHistoryEntry(String id, {String? printerId}) {
+    final value =
+        int.tryParse(id) ??
+        (throw ArgumentError.value(id, 'id', 'is not a history id'));
+    return guardRest(() async {
+      RepetierParsing.checkOk(
+        await _command(await _slug(printerId), 'historyDeleteEntry', {
+          'id': value,
+        }),
+      );
+    });
+  }
+
+  /// The PDF report of the history entry [id]
+  /// (`printer/export/<slug>?a=history_report`), loaded with the API key
+  /// header. Only entries with [RepetierHistoryEntry.hasReport] have one.
+  Future<Uint8List> historyReport(String id, {String? printerId}) {
+    final value =
+        int.tryParse(id) ??
+        (throw ArgumentError.value(id, 'id', 'is not a history id'));
+    return guardRest(() async {
+      final slug = await _slug(printerId);
+      final response = await _rest.download(
+        'printer/export/${Uri.encodeComponent(slug)}',
+        query: {'a': 'history_report', 'id': '$value'},
+      );
+      return response.ensureSuccess().bodyBytes;
+    });
+  }
 
   @override
   Future<PrinterStatus> status({String? printerId}) => guardRest(() async {

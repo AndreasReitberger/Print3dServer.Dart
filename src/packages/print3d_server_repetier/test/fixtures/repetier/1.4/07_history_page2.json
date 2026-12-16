@@ -1,0 +1,55 @@
+{
+ "request": {
+  "method": "POST",
+  "path": "/printer/api/prusa_mk4",
+  "query": {
+   "a": "historyList",
+   "data": "{\"allPrinter\":true,\"limit\":2,\"page\":0,\"slug\":\"prusa_mk4\",\"start\":2,\"uuid\":\"\"}"
+  }
+ },
+ "response": {
+  "status": 200,
+  "body": {
+   "list": [
+    {
+     "computedTime": 5732.4,
+     "costs": 1.61,
+     "endTime": 1795950000.0,
+     "filament": 5120.3,
+     "filename": "benchy.gcode",
+     "id": 27,
+     "month": 11,
+     "notes": "",
+     "pauseTime": 0,
+     "printerName": "Ender 3",
+     "printerSlug": "ender_3",
+     "printerUUID": "00000000-0000-4000-8000-000000000002",
+     "report": "",
+     "startTime": 1795944000.0,
+     "status": 1,
+     "username": "demo",
+     "year": 2026
+    },
+    {
+     "computedTime": 610.0,
+     "costs": 0.26,
+     "endTime": 1795000800.0,
+     "filament": 812.4,
+     "filename": "clip.gcode",
+     "id": 12,
+     "month": 11,
+     "notes": "",
+     "pauseTime": 0,
+     "printerName": "Ender 3",
+     "printerSlug": "ender_3",
+     "printerUUID": "00000000-0000-4000-8000-000000000002",
+     "report": "",
+     "startTime": 1795000200.0,
+     "status": 2,
+     "username": "demo",
+     "year": 2026
+    }
+   ]
+  }
+ }
+}

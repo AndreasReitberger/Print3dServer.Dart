@@ -1,3 +1,14 @@
+## 0.0.11
+
+- Job history (capability `jobHistory`) from `historyList`, newest first,
+  paged by offset; without `printerId` for all printers.
+- `history()` with the Repetier fields (`RepetierHistoryEntry`: costs,
+  notes, user, estimated and pause time, report), `historySummary(year)`
+  (`RepetierHistorySummary`), `deleteHistoryEntry` and `historyReport`
+  (PDF, loaded with the API key header).
+- The `status` codes 1 (finished) and 2 (aborted) are assumed until a
+  recorded fixture confirms them.
+
 ## 0.0.10
 
 - Manual control: `emergencyStop`, `home` (`RepetierAxis`), `move`
