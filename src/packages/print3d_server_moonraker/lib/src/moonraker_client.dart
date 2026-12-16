@@ -11,6 +11,7 @@ import 'package:print3d_server_moonraker/src/klipper_objects.dart';
 import 'package:print3d_server_moonraker/src/klippy_state.dart';
 import 'package:print3d_server_moonraker/src/moonraker_files.dart';
 import 'package:print3d_server_moonraker/src/moonraker_history.dart';
+import 'package:print3d_server_moonraker/src/moonraker_job_queue.dart';
 import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:print3d_server_moonraker/src/moonraker_session.dart';
 import 'package:print3d_server_moonraker/src/moonraker_webcams.dart';
@@ -743,6 +744,94 @@ final class MoonrakerClient implements PrintServerControl {
   @override
   Future<void> setFanSpeed(double speed, {String? printerId}) =>
       sendGcode('M106 S${fanSpeedToPwm(speed)}');
+
+  /// Content and state of the job queue.
+  Future<MoonrakerJobQueue> jobQueue() => guardRest(() async {
+    final result = await _result<Map<String, dynamic>>(
+      'server/job_queue/status',
+    );
+    return MoonrakerJobQueue.fromJson(result);
+  });
+
+  /// Adds [paths] (relative to the `gcodes` root, repeats allowed) to the
+  /// end of the queue; with [replace] the queue is cleared first. Moonraker
+  /// refuses the whole request if a file does not exist.
+  Future<MoonrakerJobQueue> enqueue(
+    List<String> paths, {
+    bool replace = false,
+  }) {
+    if (paths.isEmpty) {
+      throw ArgumentError.value(paths, 'paths', 'must not be empty');
+    }
+    final files = [for (final p in paths) gcodesPath(p)];
+    return _queueRequest(
+      () => _rest.post(
+        'server/job_queue/job',
+        body: RestBody.json({'filenames': files, 'reset': replace}),
+      ),
+    );
+  }
+
+  /// Removes the queue entries [ids] ([MoonrakerQueuedJob.id]); unknown ids
+  /// are ignored.
+  Future<MoonrakerJobQueue> dequeue(List<String> ids) {
+    if (ids.isEmpty) {
+      throw ArgumentError.value(ids, 'ids', 'must not be empty');
+    }
+    for (final id in ids) {
+      gcodeWord(id, 'ids');
+    }
+    return _queueRequest(
+      () => _rest.delete(
+        'server/job_queue/job',
+        query: {'job_ids': ids.join(',')},
+      ),
+    );
+  }
+
+  /// Removes all jobs from the queue.
+  Future<MoonrakerJobQueue> clearQueue() => _queueRequest(
+    () => _rest.delete('server/job_queue/job', query: {'all': 'true'}),
+  );
+
+  /// Starts the queue: the next job is loaded now if the printer is idle.
+  Future<MoonrakerJobQueue> startQueue() =>
+      _queueRequest(() => _rest.post('server/job_queue/start'));
+
+  /// Pauses the queue: no further job is loaded. A running print goes on.
+  Future<MoonrakerJobQueue> pauseQueue() =>
+      _queueRequest(() => _rest.post('server/job_queue/pause'));
+
+  /// Moves the queue entry [id] to the front.
+  Future<MoonrakerJobQueue> jumpQueue(String id) => _queueRequest(
+    () => _rest.post(
+      'server/job_queue/jump',
+      query: {'job_id': gcodeWord(id, 'id')},
+    ),
+  );
+
+  Future<MoonrakerJobQueue> _queueRequest(
+    Future<RestResponse> Function() send,
+  ) => guardRest(() async {
+    final response = await send();
+    return MoonrakerJobQueue.fromJson(
+      MoonrakerParsing.result<Map<String, dynamic>>(
+        response.ensureSuccess().json,
+      ),
+    );
+  });
+
+  /// Changes of the job queue (`notify_job_queue_changed`) on [session].
+  Stream<MoonrakerJobQueueEvent> jobQueueChanges(MoonrakerSession session) =>
+      session.notifications
+          .where((n) => n.method == 'notify_job_queue_changed')
+          .expand(
+            (n) => [
+              for (final p in n.params.take(1))
+                if (p is Map<String, dynamic>)
+                  MoonrakerJobQueueEvent.fromJson(p),
+            ],
+          );
 
   /// Stops the printer at once (like `M112`): Klipper shuts down and
   /// needs a [firmwareRestart] afterwards.

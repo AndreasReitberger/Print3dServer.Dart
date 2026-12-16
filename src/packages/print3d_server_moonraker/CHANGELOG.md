@@ -1,3 +1,11 @@
+## 0.0.15
+
+- Job queue: `jobQueue()`, `enqueue`, `dequeue`, `clearQueue`,
+  `startQueue`, `pauseQueue`, `jumpQueue` (`MoonrakerJobQueue`,
+  `MoonrakerQueuedJob`, `MoonrakerQueueState`) and
+  `jobQueueChanges(session)` for `notify_job_queue_changed`
+  (`MoonrakerJobQueueEvent`).
+
 ## 0.0.14
 
 - Klipper control: `emergencyStop`, `hostRestart`, `firmwareRestart`,
