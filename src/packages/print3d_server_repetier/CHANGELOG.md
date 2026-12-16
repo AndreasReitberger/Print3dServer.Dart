@@ -1,3 +1,10 @@
+## 0.0.12
+
+- Job queue: `jobQueue()` (`RepetierQueuedJob` with render images of the
+  job), `startQueuedJob`, `removeQueuedJob`.
+- Server messages: `messages()` (`RepetierMessage`) and `dismissMessage`,
+  optionally continuing a printer that waits for the message.
+
 ## 0.0.11
 
 - Job history (capability `jobHistory`) from `historyList`, newest first,

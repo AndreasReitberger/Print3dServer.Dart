@@ -2,6 +2,7 @@ import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_repetier/src/repetier_control.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_history.dart';
+import 'package:print3d_server_repetier/src/repetier_queue.dart';
 
 /// Parses Repetier-Server JSON into `print3d_server_core` models.
 ///
@@ -88,20 +89,77 @@ abstract final class RepetierParsing {
   /// Path prefix of the server-rendered model images.
   static const renderImagePath = 'dyn/render_image';
 
-  /// The rendered image of the model [id] of the printer [slug] in [size].
+  /// The rendered image of the model (or, with [job], the queued job)
+  /// [id] of the printer [slug] in [size].
   ///
   /// Width and height are not known in advance, so both are 0.
   static Thumbnail renderImage(
     String id,
     String slug,
-    RepetierImageSize size,
-  ) => Thumbnail(
+    RepetierImageSize size, {
+    bool job = false,
+  }) => Thumbnail(
     width: 0,
     height: 0,
     path:
-        '$renderImagePath?q=models&id=${Uri.encodeQueryComponent(id)}'
+        '$renderImagePath?q=${job ? 'jobs' : 'models'}'
+        '&id=${Uri.encodeQueryComponent(id)}'
         '&slug=${Uri.encodeQueryComponent(slug)}&t=${size.code}',
   );
+
+  /// A `listJobs` entry of the printer [slug].
+  static RepetierQueuedJob queuedJob(Map<String, dynamic> json, String slug) {
+    final id = '${json['id']}';
+    final printTime = (json['printTime'] as num?)?.toDouble();
+    final usage = (json['extruderUsage'] as List<dynamic>? ?? const [])
+        .whereType<num>()
+        .toList();
+    final done = (json['done'] as num?)?.toDouble();
+    String? text(String key) => switch (json[key]) {
+      final String value when value.isNotEmpty => value,
+      _ => null,
+    };
+    return RepetierQueuedJob(
+      id: id,
+      name: json['name'] as String? ?? id,
+      printerId: slug,
+      group: text('group'),
+      state: text('state'),
+      size: (json['length'] as num?)?.toInt(),
+      created: _millis(json['created']),
+      estimatedPrintTime: printTime == null || printTime <= 0
+          ? null
+          : _seconds(printTime),
+      filament: [
+        for (var i = 0; i < usage.length; i++)
+          if (usage[i] > 0)
+            FilamentUsage(tool: i, lengthMm: usage[i].toDouble()),
+      ],
+      progress: done == null ? null : (done / 100).clamp(0, 1).toDouble(),
+      repeat: (json['repeat'] as num?)?.toInt(),
+      notes: text('notes'),
+      thumbnails: [
+        for (final size in RepetierImageSize.values)
+          renderImage(id, slug, size, job: true),
+      ],
+    );
+  }
+
+  /// A `messages` entry.
+  static RepetierMessage message(Map<String, dynamic> json) {
+    String? text(String key) => switch (json[key]) {
+      final String value when value.isNotEmpty => value,
+      _ => null,
+    };
+    return RepetierMessage(
+      id: (json['id'] as num).toInt(),
+      text: json['msg'] as String? ?? '',
+      link: text('link'),
+      printerId: text('slug'),
+      date: text('date'),
+      pausesPrinter: json['pause'] == true,
+    );
+  }
 
   /// Throws a server error if [json] reports `"ok": false`.
   static void checkOk(Object? json) {
