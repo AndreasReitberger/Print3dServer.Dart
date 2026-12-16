@@ -5,10 +5,78 @@ import 'package:print3d_server_core/src/exceptions.dart';
 import 'package:print3d_server_core/src/models.dart';
 import 'package:print3d_server_core/src/print_server_client.dart';
 
+/// How the stream of a [Webcam] is served, which decides how an app
+/// shows it. The values follow the services known to Moonraker frontends.
+enum WebcamService {
+  /// MJPEG stream (mjpg-streamer, crowsnest, OctoPrint's classic webcam).
+  mjpegStreamer,
+
+  /// MJPEG shown by reloading snapshots at the target frame rate.
+  mjpegStreamerAdaptive,
+
+  /// MJPEG stream of UV4L.
+  uv4lMjpeg,
+
+  /// Video stream of an IP camera, played as a video URL.
+  ipStream,
+
+  /// WebRTC of camera-streamer.
+  webrtcCameraStreamer,
+
+  /// WebRTC of go2rtc.
+  webrtcGo2rtc,
+
+  /// WebRTC of MediaMTX.
+  webrtcMediaMtx,
+
+  /// WebRTC of a Janus gateway.
+  webrtcJanus,
+
+  /// HLS stream.
+  hlsStream,
+
+  /// Raw H.264 over a WebSocket, shown with jMuxer.
+  jmuxerStream,
+
+  /// A web page to embed.
+  iframe,
+
+  /// Not reported by the server; apps usually treat the stream as MJPEG.
+  unknown;
+
+  /// Whether the stream is MJPEG (including snapshot reloading).
+  bool get isMjpeg => switch (this) {
+    mjpegStreamer || mjpegStreamerAdaptive || uv4lMjpeg => true,
+    _ => false,
+  };
+
+  /// Whether the stream needs a WebRTC client.
+  bool get isWebrtc => switch (this) {
+    webrtcCameraStreamer ||
+    webrtcGo2rtc ||
+    webrtcMediaMtx ||
+    webrtcJanus => true,
+    _ => false,
+  };
+}
+
 /// A webcam of a printer or server (capability `webcam`).
 final class Webcam {
   /// Creates a webcam entry.
-  const new({required this.name, this.streamUri, this.snapshotUri});
+  ///
+  /// [rotation] is 0, 90, 180 or 270.
+  const new({
+    required this.name,
+    this.streamUri,
+    this.snapshotUri,
+    this.id,
+    this.service = WebcamService.unknown,
+    this.rotation = 0,
+    this.flipHorizontal = false,
+    this.flipVertical = false,
+    this.targetFps,
+    this.aspectRatio,
+  });
 
   /// Display name.
   final String name;
@@ -18,6 +86,28 @@ final class Webcam {
 
   /// Single image, resolved against the server URI.
   final Uri? snapshotUri;
+
+  /// Stable id of the webcam on the server, if it has one.
+  final String? id;
+
+  /// How [streamUri] is served.
+  final WebcamService service;
+
+  /// Clockwise rotation in degrees to apply to the image: 0, 90, 180 or
+  /// 270.
+  final int rotation;
+
+  /// Whether the image is to be mirrored horizontally.
+  final bool flipHorizontal;
+
+  /// Whether the image is to be mirrored vertically.
+  final bool flipVertical;
+
+  /// Frame rate the stream is meant to be shown with, if known.
+  final int? targetFps;
+
+  /// Width divided by height of the image, for example 4 / 3, if known.
+  final double? aspectRatio;
 
   @override
   String toString() => 'Webcam($name)';
@@ -154,6 +244,20 @@ Uri? resolveWebcamUri(Uri base, Object? value) {
   if (value is! String || value.trim().isEmpty) return null;
   final uri = Uri.tryParse(value.trim());
   return uri == null ? null : base.resolveUri(uri);
+}
+
+/// Parses an aspect ratio written as `W:H` (for example `16:9`), or `null`
+/// if [value] is not one.
+double? parseAspectRatio(Object? value) {
+  if (value is! String) return null;
+  final parts = value.split(':');
+  if (parts.length != 2) return null;
+  final width = double.tryParse(parts[0].trim());
+  final height = double.tryParse(parts[1].trim());
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return null;
+  }
+  return width / height;
 }
 
 /// Throws [PrintServerException.unsupported] for [capability] unless

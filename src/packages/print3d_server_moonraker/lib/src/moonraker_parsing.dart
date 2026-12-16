@@ -170,18 +170,47 @@ abstract final class MoonrakerParsing {
     return name;
   }
 
-  /// Webcams of `server/webcams/list`; disabled ones are left out.
+  /// Webcams of `server/webcams/list` or `notify_webcams_changed`;
+  /// disabled ones are left out.
   static List<Webcam> webcams(Map<String, dynamic> result, Uri base) => [
     for (final cam
         in (result['webcams'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>())
-      if (cam['enabled'] != false)
-        Webcam(
-          name: cam['name'] as String? ?? 'Webcam',
-          streamUri: resolveWebcamUri(base, cam['stream_url']),
-          snapshotUri: resolveWebcamUri(base, cam['snapshot_url']),
-        ),
+      if (cam['enabled'] != false) webcam(cam, base),
   ];
+
+  /// A webcam entry of Moonraker (`server/webcams/item` and the list).
+  static Webcam webcam(Map<String, dynamic> cam, Uri base) {
+    final rotation = (cam['rotation'] as num?)?.toInt() ?? 0;
+    return Webcam(
+      name: cam['name'] as String? ?? 'Webcam',
+      id: cam['uid'] as String?,
+      streamUri: resolveWebcamUri(base, cam['stream_url']),
+      snapshotUri: resolveWebcamUri(base, cam['snapshot_url']),
+      service: webcamService(cam['service'] as String?),
+      rotation: const {0, 90, 180, 270}.contains(rotation) ? rotation : 0,
+      flipHorizontal: cam['flip_horizontal'] == true,
+      flipVertical: cam['flip_vertical'] == true,
+      targetFps: (cam['target_fps'] as num?)?.toInt(),
+      aspectRatio: parseAspectRatio(cam['aspect_ratio']),
+    );
+  }
+
+  /// The [WebcamService] of a Moonraker `service` value.
+  static WebcamService webcamService(String? service) => switch (service) {
+    'mjpegstreamer' => WebcamService.mjpegStreamer,
+    'mjpegstreamer-adaptive' => WebcamService.mjpegStreamerAdaptive,
+    'uv4l-mjpeg' => WebcamService.uv4lMjpeg,
+    'ipstream' => WebcamService.ipStream,
+    'webrtc-camerastreamer' => WebcamService.webrtcCameraStreamer,
+    'webrtc-go2rtc' => WebcamService.webrtcGo2rtc,
+    'webrtc-mediamtx' => WebcamService.webrtcMediaMtx,
+    'webrtc-janus' => WebcamService.webrtcJanus,
+    'hlsstream' => WebcamService.hlsStream,
+    'jmuxer-stream' => WebcamService.jmuxerStream,
+    'iframe' => WebcamService.iframe,
+    _ => WebcamService.unknown,
+  };
 
   /// Merges a `status` object (from a query, a subscription or
   /// `notify_status_update`) into [state]; only changed fields are sent.

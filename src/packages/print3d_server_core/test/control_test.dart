@@ -54,6 +54,25 @@ void main() {
     expect(token.isCancelled, isTrue);
   });
 
+  test('parseAspectRatio reads W:H', () {
+    expect(parseAspectRatio('16:9'), 16 / 9);
+    expect(parseAspectRatio(' 4 : 3 '), 4 / 3);
+    expect(parseAspectRatio('4:0'), isNull);
+    expect(parseAspectRatio('wide'), isNull);
+    expect(parseAspectRatio(1.5), isNull);
+  });
+
+  test('WebcamService groups MJPEG and WebRTC', () {
+    expect(WebcamService.mjpegStreamerAdaptive.isMjpeg, isTrue);
+    expect(WebcamService.webrtcGo2rtc.isWebrtc, isTrue);
+    expect(WebcamService.hlsStream.isMjpeg, isFalse);
+    expect(WebcamService.hlsStream.isWebrtc, isFalse);
+    const webcam = Webcam(name: 'Cam');
+    expect(webcam.service, WebcamService.unknown);
+    expect(webcam.rotation, 0);
+    expect(webcam.flipHorizontal, isFalse);
+  });
+
   test('checkTargetTemperature rejects impossible values', () {
     checkTargetTemperature(0);
     checkTargetTemperature(260);
