@@ -1,0 +1,53 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/server/history/list",
+    "query": {
+      "limit": "2",
+      "start": "2",
+      "order": "desc"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "count": 4,
+        "jobs": [
+          {
+            "job_id": "00001F",
+            "exists": false,
+            "end_time": 1797720000.0,
+            "filament_used": 310.0,
+            "filename": "old/test.gcode",
+            "metadata": {
+              "filament_type": "PLA"
+            },
+            "print_duration": 200.0,
+            "status": "cancelled",
+            "start_time": 1797719700.0,
+            "total_duration": 300.0,
+            "user": "_TRUSTED_USER_",
+            "auxiliary_data": []
+          },
+          {
+            "job_id": "00001E",
+            "exists": true,
+            "end_time": 1797715000.0,
+            "filament_used": 800.0,
+            "filename": "voron_cube.bgcode",
+            "metadata": {
+              "filament_type": "PLA"
+            },
+            "print_duration": 1500.0,
+            "status": "klippy_shutdown",
+            "start_time": 1797713400.0,
+            "total_duration": 1600.0,
+            "user": "_TRUSTED_USER_",
+            "auxiliary_data": []
+          }
+        ]
+      }
+    }
+  }
+}

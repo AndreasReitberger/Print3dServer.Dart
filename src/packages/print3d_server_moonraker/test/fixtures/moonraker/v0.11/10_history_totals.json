@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/server/history/totals"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "job_totals": {
+          "total_jobs": 4,
+          "total_time": 4609.9,
+          "total_print_time": 5250.8,
+          "total_filament_used": 7632.5,
+          "longest_job": 2500.0,
+          "longest_print": 2401.0
+        },
+        "auxiliary_totals": [
+          {
+            "provider": "spoolman",
+            "field": "spool_ids",
+            "maximum": null,
+            "total": null
+          }
+        ]
+      }
+    }
+  }
+}

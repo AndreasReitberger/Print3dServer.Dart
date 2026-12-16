@@ -1,0 +1,16 @@
+{
+  "request": {"method": "GET", "path": "/printer/objects/query", "query": {"print_stats": "", "display_status": "", "extruder": "", "heater_bed": "", "heater_generic chamber": ""}},
+  "response": {"status": 200, "body": {"result": {
+    "eventtime": 91234.56,
+    "status": {
+      "webhooks": {"state": "ready", "state_message": "Printer is ready"},
+      "print_stats": {"filename": "plates/enclosure_clip.gcode", "total_duration": 1210.4, "print_duration": 1150.2, "filament_used": 1402.7, "state": "printing", "message": "", "info": {"total_layer": 80, "current_layer": 31}},
+      "display_status": {"progress": 0.38, "message": "Layer 31/80"},
+      "extruder": {"temperature": 249.7, "target": 250.0, "power": 0.61, "can_extrude": true, "pressure_advance": 0.035},
+      "heater_bed": {"temperature": 109.9, "target": 110.0, "power": 0.44},
+      "heater_generic chamber": {"temperature": 47.2, "target": 50.0, "power": 0.83},
+      "temperature_fan exhaust": {"temperature": 41.5, "target": 40.0, "speed": 0.35},
+      "temperature_sensor raspberry_pi": {"temperature": 52.1, "measured_min_temp": 38.0, "measured_max_temp": 61.4}
+    }
+  }}}
+}

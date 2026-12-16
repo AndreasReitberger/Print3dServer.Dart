@@ -1,0 +1,19 @@
+{
+  "request": {"method": "GET", "path": "/server/files/metadata", "query": {"filename": "plates/enclosure_clip.gcode"}},
+  "response": {"status": 200, "body": {"result": {
+    "size": 925113, "modified": 1797893400.0, "uuid": "0ddba11a-5678-4cde-9f01-23456789abcd",
+    "file_processors": [], "slicer": "OrcaSlicer", "slicer_version": "2.3.1",
+    "gcode_start_byte": 23001, "gcode_end_byte": 901234,
+    "layer_count": 80, "object_height": 16.0, "estimated_time": 3120, "nozzle_diameter": 0.4,
+    "layer_height": 0.2, "first_layer_height": 0.25, "first_layer_extr_temp": 250.0, "first_layer_bed_temp": 110.0,
+    "chamber_temp": 50.0, "filament_name": "Generic ABS", "filament_type": "ABS",
+    "filament_total": 3620.4, "filament_weight_total": 9.4, "filament_change_count": 0,
+    "filament_colors": ["#202020"], "extruder_colors": ["#202020"], "filament_temps": [250],
+    "referenced_tools": [], "mmu_print": 0,
+    "thumbnails": [
+      {"width": 48, "height": 48, "size": 2410, "relative_path": ".thumbs/enclosure_clip-48x48.png"},
+      {"width": 300, "height": 300, "size": 31877, "relative_path": ".thumbs/enclosure_clip-300x300.png"}
+    ],
+    "print_start_time": 1797893500.2, "job_id": "000021", "filename": "plates/enclosure_clip.gcode"
+  }}}
+}

@@ -1,0 +1,44 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/printer/objects/list"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "objects": [
+          "webhooks",
+          "configfile",
+          "mcu",
+          "mcu EBBCan",
+          "gcode_move",
+          "print_stats",
+          "virtual_sdcard",
+          "pause_resume",
+          "display_status",
+          "exclude_object",
+          "gcode_macro PRINT_START",
+          "gcode_macro PRINT_END",
+          "gcode_macro _CLIENT_VARIABLE",
+          "heaters",
+          "heater_bed",
+          "extruder",
+          "heater_generic chamber",
+          "temperature_fan exhaust",
+          "temperature_sensor raspberry_pi",
+          "fan",
+          "heater_fan hotend_fan",
+          "fan_generic nevermore",
+          "controller_fan electronics",
+          "idle_timeout",
+          "toolhead",
+          "motion_report",
+          "bed_mesh",
+          "filament_motion_sensor encoder",
+          "output_pin caselight"
+        ]
+      }
+    }
+  }
+}

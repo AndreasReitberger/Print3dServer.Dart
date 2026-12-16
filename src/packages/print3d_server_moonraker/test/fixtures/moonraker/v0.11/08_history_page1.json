@@ -1,0 +1,64 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/server/history/list",
+    "query": {
+      "limit": "2",
+      "start": "0",
+      "order": "desc"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "count": 4,
+        "jobs": [
+          {
+            "job_id": "000021",
+            "exists": true,
+            "end_time": null,
+            "filament_used": 1402.1,
+            "filename": "plates/enclosure_clip.gcode",
+            "metadata": {
+              "filament_type": "ABS",
+              "estimated_time": 3120
+            },
+            "print_duration": 1149.8,
+            "status": "in_progress",
+            "start_time": 1797893500.2,
+            "total_duration": 1209.9,
+            "user": "_TRUSTED_USER_",
+            "auxiliary_data": []
+          },
+          {
+            "job_id": "000020",
+            "exists": true,
+            "end_time": 1797810000.0,
+            "filament_used": 5120.4,
+            "filename": "calibration/flow_cube.gcode",
+            "metadata": {
+              "filament_type": "ABS"
+            },
+            "print_duration": 2401.0,
+            "status": "completed",
+            "start_time": 1797807500.0,
+            "total_duration": 2500.0,
+            "user": "_TRUSTED_USER_",
+            "auxiliary_data": [
+              {
+                "provider": "spoolman",
+                "name": "spool_ids",
+                "value": [
+                  3
+                ],
+                "description": "Spool IDs used",
+                "units": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
