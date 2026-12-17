@@ -61,12 +61,18 @@ abstract final class PrusaConnectParsing {
   }
 
   /// Builds a status from `GET /api/v1/devices/{id}`.
+  ///
+  /// Values of the state tree win over the `job` summary, so a device kept
+  /// up to date with [applyTelemetry] reports the newest readings.
   static PrinterStatus status(Map<String, dynamic> device) {
     final tree = stateTree(device);
     final job = device['job'] as Map<String, dynamic>?;
     final running = job != null && (job['running'] as bool? ?? true);
-    final progress = running ? toDouble(job['progress']) : null;
+    final progress = running
+        ? toDouble(tree['/job/progress'] ?? job['progress'])
+        : null;
     final printing = running ? toInt(tree['/job/time_printing']) : null;
+    final remainingS = running ? toInt(tree['/job/time_remaining']) : null;
     final remainingMs = running ? toInt(job['time_remaining_ms']) : null;
     return PrinterStatus(
       printerId: device['id'] as String,
@@ -77,7 +83,9 @@ abstract final class PrusaConnectParsing {
       fileName: running ? _fileName(job) : null,
       progress: progress == null ? null : (progress / 100).clamp(0, 1),
       printDuration: printing == null ? null : Duration(seconds: printing),
-      remaining: remainingMs == null
+      remaining: remainingS != null
+          ? Duration(seconds: remainingS)
+          : remainingMs == null
           ? null
           : Duration(milliseconds: remainingMs),
       temperatures: temperatures(device),
@@ -85,37 +93,30 @@ abstract final class PrusaConnectParsing {
     );
   }
 
-  /// Nozzle, bed and chamber temperatures of a device.
+  static final _nozzleKey = RegExp(r'^/tools/(\d+)/nozzle_temp$');
+
+  /// Nozzle, bed and chamber temperatures of a device, read from its state
+  /// tree.
   ///
   /// Nozzles are `nozzle` on a single-tool printer and `nozzle0`,
   /// `nozzle1`, ... on a printer with several tools.
   static List<Temperature> temperatures(Map<String, dynamic> device) {
     final tree = stateTree(device);
-    final tools = (device['tools'] as Map<String, dynamic>?)?['tools'];
-    final nozzles = <Temperature>[];
-    if (tools is Map<String, dynamic>) {
-      final keys = tools.keys.toList()
-        ..sort(
-          (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
-        );
-      for (final key in keys) {
-        final tool = tools[key];
-        if (tool is! Map<String, dynamic>) continue;
-        final actual = toDouble(tool['nozzle_temp']);
-        if (actual == null) continue;
-        nozzles.add(
-          Temperature(
-            sensor: keys.length == 1 ? 'nozzle' : 'nozzle$key',
-            actual: actual,
-            target: toDouble(tool['nozzle_target_temp']),
-          ),
-        );
-      }
-    }
+    final tools = <int>[
+      for (final key in tree.keys)
+        if (_nozzleKey.firstMatch(key) case final match?)
+          int.parse(match.group(1)!),
+    ]..sort();
     final bed = toDouble(tree['/temperature/bed']);
     final chamber = toDouble(tree['/temperature/chamber']);
     return [
-      ...nozzles,
+      for (final tool in tools)
+        if (toDouble(tree['/tools/$tool/nozzle_temp']) case final actual?)
+          Temperature(
+            sensor: tools.length == 1 ? 'nozzle' : 'nozzle$tool',
+            actual: actual,
+            target: toDouble(tree['/tools/$tool/nozzle_target_temp']),
+          ),
       if (bed != null)
         Temperature(
           sensor: 'bed',
@@ -129,6 +130,21 @@ abstract final class PrusaConnectParsing {
           target: toDouble(tree['/temperature/chamber_target']),
         ),
     ];
+  }
+
+  /// Writes a `device.telemetry.sampled` reading (`path`, `value`) into the
+  /// state tree of [device]. Returns `false` if [data] is no reading.
+  static bool applyTelemetry(
+    Map<String, dynamic> device,
+    Map<String, dynamic> data,
+  ) {
+    final path = data['path'];
+    if (path is! String || !data.containsKey('value')) return false;
+    final tree = device['state'];
+    final state = tree is Map<String, dynamic> ? tree : <String, dynamic>{};
+    state[path] = data['value'];
+    device['state'] = state;
+    return true;
   }
 
   /// Builds a job from `GET /api/v1/jobs` or `/api/v1/jobs/{id}`.

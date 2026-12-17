@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ar_rest_api_client/ar_rest_api_client.dart'
@@ -25,8 +26,14 @@ import 'package:print3d_server_prusaconnect/src/prusaconnect_parsing.dart';
 /// is started from), with [RemoteFile.path] `<storage>/<path>`. The job
 /// history comes from `/api/v1/jobs`; the filament used and the time spent
 /// printing are read from the stored `job.settled` events if the server
-/// keeps a history. [watch] polls the device every [pollInterval].
-final class PrusaConnectClient implements PrintServerClient {
+/// keeps a history.
+///
+/// [watch] follows the server's event stream (`/api/v1/events`, server-sent
+/// events) and falls back to polling every [pollInterval] if the stream
+/// fails. Control sends device commands (`pause_print`, `resume_print`,
+/// `stop_print`, temperatures) and needs a credential with the `operate`
+/// scope; raw G-code needs a grant an operator does not hold.
+final class PrusaConnectClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
@@ -37,6 +44,8 @@ final class PrusaConnectClient implements PrintServerClient {
     Duration timeout = const Duration(seconds: 15),
     RetryPolicy? retry,
     Duration pollInterval = const Duration(seconds: 2),
+    bool liveEvents = true,
+    Duration eventInterval = const Duration(seconds: 1),
   }) {
     final token = credentials.token ?? credentials.apiKey;
     return PrusaConnectClient._(
@@ -53,10 +62,18 @@ final class PrusaConnectClient implements PrintServerClient {
         defaultHeaders: const {'accept': 'application/json'},
       ),
       pollInterval,
+      liveEvents,
+      eventInterval,
     );
   }
 
-  new _(this.connection, this._rest, this.pollInterval);
+  new _(
+    this.connection,
+    this._rest,
+    this.pollInterval,
+    this.liveEvents,
+    this.eventInterval,
+  );
 
   /// Port Prusa Connect listens on unless configured otherwise.
   static const defaultPort = 8080;
@@ -72,8 +89,27 @@ final class PrusaConnectClient implements PrintServerClient {
 
   final RestApiClient _rest;
 
-  /// Time between two status requests of [watch].
+  /// Time between two status requests of [watch] while it polls.
   final Duration pollInterval;
+
+  /// Whether [watch] follows the event stream (`true`) or polls.
+  final bool liveEvents;
+
+  /// Window the server coalesces events into (`interval_ms`, 0.1 to 10 s).
+  final Duration eventInterval;
+
+  /// Event types after which [watch] reads the whole device again.
+  static const Set<String> _refetchEvents = {
+    'com.prusa.connect.device.state.changed',
+    'com.prusa.connect.device.presence.changed',
+    'com.prusa.connect.device.arrived',
+    'com.prusa.connect.device.departed',
+    'com.prusa.connect.device.job.started',
+    prusaConnectJobSettledEvent,
+    'com.prusa.connect.stream.continuity.lost',
+  };
+
+  static const _telemetryEvent = 'com.prusa.connect.device.telemetry.sampled';
 
   var _closed = false;
 
@@ -93,6 +129,8 @@ final class PrusaConnectClient implements PrintServerClient {
     PrintServerCapability.liveStatus,
     PrintServerCapability.download,
     PrintServerCapability.multiplePrinters,
+    PrintServerCapability.control,
+    PrintServerCapability.webcam,
   };
 
   Future<Map<String, dynamic>> _object(
@@ -171,7 +209,22 @@ final class PrusaConnectClient implements PrintServerClient {
       if (storage['browse'] == false) continue;
       await _listFolder(storage['name'] as String, '', 0, result);
     }
-    return result;
+    // The files are the server's; a printer id says where to print them.
+    return [
+      if (printerId == null)
+        ...result
+      else
+        for (final f in result)
+          RemoteFile(
+            path: f.path,
+            name: f.name,
+            printerId: printerId,
+            size: f.size,
+            modified: f.modified,
+            group: f.group,
+            serverId: f.serverId,
+          ),
+    ];
   });
 
   Future<void> _listFolder(
@@ -317,42 +370,397 @@ final class PrusaConnectClient implements PrintServerClient {
   Future<PrinterStatus> status({String? printerId}) =>
       guardRest(() => _status(printerId));
 
-  /// Status updates by polling the device every [pollInterval].
+  /// Status updates of a printer.
+  ///
+  /// Reads the device, then follows its events: telemetry readings update
+  /// the state tree, state, presence and job events read the device again.
+  /// Without [liveEvents], or once the event stream fails (the error is
+  /// passed on), the device is polled every [pollInterval].
   @override
   Stream<PrinterStatus> watch({String? printerId}) {
-    Timer? timer;
     var active = false;
-    var deviceId = printerId;
+    Timer? pollTimer;
+    Timer? emitTimer;
+    StreamSubscription<ServerSentEvent>? events;
+    Map<String, dynamic>? device;
     late final StreamController<PrinterStatus> controller;
+
+    void emit() {
+      final current = device;
+      if (!active || controller.isClosed || current == null) return;
+      controller.add(PrusaConnectParsing.status(current));
+    }
+
+    void fail(Object error, StackTrace stackTrace) {
+      if (!active || controller.isClosed) return;
+      controller.addError(
+        error is RestException ? error.toPrintServerException() : error,
+        stackTrace,
+      );
+    }
+
+    Future<String> deviceId() async => printerId ?? await _deviceId(null);
+
+    Future<void> refetch() async {
+      try {
+        final id = await guardRest(deviceId);
+        device = await guardRest(
+          () => _object('api/v1/devices/${Uri.encodeComponent(id)}'),
+        );
+        emit();
+      } on Object catch (error, stackTrace) {
+        fail(error, stackTrace);
+      }
+    }
 
     Future<void> poll() async {
       if (!active || _closed) return;
-      try {
-        final status = await guardRest(() async {
-          deviceId ??= await _deviceId(null);
-          return await _status(deviceId);
-        });
-        if (active && !controller.isClosed) controller.add(status);
-      } on Object catch (error, stackTrace) {
-        if (active && !controller.isClosed) {
-          controller.addError(error, stackTrace);
+      await refetch();
+      if (active && !_closed) pollTimer = Timer(pollInterval, poll);
+    }
+
+    void startPolling() {
+      unawaited(events?.cancel());
+      events = null;
+      pollTimer?.cancel();
+      pollTimer = Timer(pollInterval, poll);
+    }
+
+    void onEvent(ServerSentEvent event) {
+      if (event.event == _telemetryEvent) {
+        final current = device;
+        final data = switch (event.json) {
+          {'data': final Map<String, dynamic> data} => data,
+          _ => null,
+        };
+        if (current != null &&
+            data != null &&
+            PrusaConnectParsing.applyTelemetry(current, data)) {
+          emitTimer ??= Timer(const Duration(milliseconds: 50), () {
+            emitTimer = null;
+            emit();
+          });
         }
+      } else if (_refetchEvents.contains(event.event)) {
+        unawaited(refetch());
       }
-      if (active && !_closed) timer = Timer(pollInterval, poll);
+    }
+
+    Future<void> follow() async {
+      await refetch();
+      if (!active || _closed) return;
+      final current = device;
+      if (current == null) {
+        startPolling();
+        return;
+      }
+      events = _rest
+          .events(
+            'api/v1/events',
+            query: {
+              'origins': 'device:${current['id']}',
+              'interval_ms': eventInterval.inMilliseconds.clamp(100, 10000),
+            },
+            headers: const {'accept': 'text/event-stream'},
+            retryDelay: pollInterval,
+            idleTimeout: const Duration(seconds: 90),
+            // Missed telemetry is not replayed: read the device again.
+            onReconnect: (_) => unawaited(refetch()),
+          )
+          .listen(
+            (event) {
+              try {
+                onEvent(event);
+              } on FormatException {
+                // A frame that is no JSON envelope carries nothing for us.
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              fail(error, stackTrace);
+              if (active) startPolling();
+            },
+            onDone: () {
+              if (active && events != null) startPolling();
+            },
+          );
     }
 
     controller = StreamController<PrinterStatus>(
       onListen: () {
         active = true;
-        unawaited(poll());
+        unawaited(liveEvents ? follow() : poll());
       },
-      onCancel: () {
+      onCancel: () async {
         active = false;
-        timer?.cancel();
+        pollTimer?.cancel();
+        emitTimer?.cancel();
+        final subscription = events;
+        events = null;
+        await subscription?.cancel();
       },
     );
     return controller.stream;
   }
+
+  Future<Map<String, dynamic>?> _command(
+    String? printerId,
+    String verb, [
+    Map<String, Object> args = const {},
+  ]) => guardRest(() async {
+    final id = await _deviceId(printerId);
+    final response = await _rest.post(
+      'api/v1/devices/${Uri.encodeComponent(id)}/commands',
+      body: RestBody.json({
+        'verb': 'core.command.$verb',
+        if (args.isNotEmpty)
+          'args': {for (final e in args.entries) e.key: '${e.value}'},
+      }),
+    );
+    final json = response.ensureSuccess().json;
+    final result = json is Map<String, dynamic> ? json : null;
+    if (result?['ok'] == false) {
+      throw PrintServerException(
+        PrintServerErrorKind.conflict,
+        message:
+            'The printer refused $verb: '
+            '${result?['machine_reason'] ?? result?['answer'] ?? 'no reason'}',
+      );
+    }
+    return result;
+  });
+
+  @override
+  Future<void> pause({String? printerId}) => _command(printerId, 'pause_print');
+
+  @override
+  Future<void> resume({String? printerId}) =>
+      _command(printerId, 'resume_print');
+
+  @override
+  Future<void> cancel({String? printerId}) => _command(printerId, 'stop_print');
+
+  /// Prints [file] of a server storage on [RemoteFile.printerId] (or the
+  /// first printer).
+  ///
+  /// The server sends the file to the printer's first storage (for example
+  /// `usb/`) and starts it. A file of the same name on the printer is kept:
+  /// the server sends the new one under a free name.
+  @override
+  Future<void> startPrint(RemoteFile file) => guardRest(() async {
+    final (:storage, :path) = PrusaConnectParsing.storagePath(file);
+    final id = await _deviceId(file.printerId);
+    final device = 'api/v1/devices/${Uri.encodeComponent(id)}';
+    final storages = _items(await _object('$device/storages'));
+    final target = storages
+        .where((s) => s['read_only'] != true)
+        .map((s) => s['name'] as String?)
+        .nonNulls
+        .firstOrNull;
+    if (target == null) {
+      throw const PrintServerException(
+        PrintServerErrorKind.conflict,
+        message: 'The printer reports no writable storage',
+      );
+    }
+    (await _rest.post(
+      '$device/print',
+      body: RestBody.json({
+        'storage': storage,
+        'source': path,
+        'path': '$target/${file.name}',
+        'keep_both': true,
+      }),
+      timeout: const Duration(minutes: 10),
+    )).ensureSuccess();
+  });
+
+  @override
+  Future<RemoteFile> upload(
+    String path,
+    Uint8List bytes, {
+    String? printerId,
+    bool startPrint = false,
+  }) => _upload(
+    path,
+    () async => bytes,
+    printerId: printerId,
+    startPrint: startPrint,
+  );
+
+  /// Prusa Connect takes the file as the raw request body, which
+  /// `ar_rest_api_client` sends from memory: [content] is read into memory
+  /// first ([onProgress] reports reading it).
+  @override
+  Future<RemoteFile> uploadStream(
+    String path,
+    Stream<List<int>> content, {
+    required int length,
+    String? printerId,
+    bool startPrint = false,
+    UploadProgress? onProgress,
+    Future<void>? cancel,
+  }) {
+    final tracked = trackUploadProgress(content, length, onProgress);
+    return _upload(
+      path,
+      () => readUploadContent(tracked, length),
+      printerId: printerId,
+      startPrint: startPrint,
+      cancel: cancel,
+    );
+  }
+
+  /// Uploads into the server storage named by the first segment of [path],
+  /// or the first writable one. Existing files are replaced.
+  Future<RemoteFile> _upload(
+    String path,
+    Future<Uint8List> Function() read, {
+    required String? printerId,
+    required bool startPrint,
+    Future<void>? cancel,
+  }) => guardRest(() async {
+    final writable = [
+      for (final s in _items(await _object('api/v1/storages')))
+        if (s['write'] != false) s['name'] as String,
+    ];
+    if (writable.isEmpty) {
+      throw const PrintServerException(
+        PrintServerErrorKind.conflict,
+        message: 'Prusa Connect has no writable storage',
+      );
+    }
+    final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+    final storage = segments.length > 1 && writable.contains(segments.first)
+        ? segments.removeAt(0)
+        : writable.first;
+    final relative = segments.join('/');
+    final bytes = await read();
+    final response = (await _rest.put(
+      'api/v1/storages/${Uri.encodeComponent(storage)}/content',
+      query: {'path': relative, 'replace': true},
+      body: BytesBody(bytes),
+      timeout: const Duration(minutes: 10),
+      cancelToken: cancelTokenFor(cancel),
+    )).ensureSuccess();
+    final saved = response.json;
+    final file = PrusaConnectParsing.file(storage, {
+      'path': saved is Map<String, dynamic>
+          ? saved['path'] as String? ?? relative
+          : relative,
+      'size': bytes.length,
+    });
+    final uploaded = RemoteFile(
+      path: file.path,
+      name: file.name,
+      printerId: printerId,
+      size: file.size,
+      group: file.group,
+      serverId: file.serverId,
+    );
+    if (startPrint) await this.startPrint(uploaded);
+    return uploaded;
+  });
+
+  /// Runs [gcode] (one command per line) on the printer.
+  ///
+  /// Prusa Connect cannot check raw G-code, so it takes a grant above
+  /// `operate`; a credential without it gets `forbidden`.
+  @override
+  Future<void> sendGcode(String gcode, {String? printerId}) =>
+      guardRest(() async {
+        final lines = [
+          for (final line in const LineSplitter().convert(gcode))
+            if (line.trim().isNotEmpty) line.trim(),
+        ];
+        if (lines.isEmpty) return;
+        final id = await _deviceId(printerId);
+        (await _rest.post(
+          'api/v1/devices/${Uri.encodeComponent(id)}/gcode',
+          body: RestBody.json({'lines': lines}),
+        )).ensureSuccess();
+      });
+
+  /// Sets a target temperature: [heater] is `bed`, `chamber`, or `nozzle`
+  /// (also `nozzle0`, `nozzle1`, ... as [status] names them; Prusa Connect
+  /// sets the active tool).
+  @override
+  Future<void> setTemperature(
+    String heater,
+    double target, {
+    String? printerId,
+  }) {
+    checkTargetTemperature(target);
+    final value = target.round();
+    final (verb, argument) = switch (heater) {
+      'bed' => ('set_bed_temperature', 'bed_temperature'),
+      'chamber' => ('set_chamber_target_temp', 'chamber.target_temp'),
+      _ when RegExp(r'^nozzle\d*$').hasMatch(heater) => (
+        'set_nozzle_temperature',
+        'nozzle_temperature',
+      ),
+      _ => throw ArgumentError.value(heater, 'heater', 'is not known'),
+    };
+    return _command(printerId, verb, {argument: value});
+  }
+
+  /// Prusa Connect offers no command for the print fan.
+  @override
+  Future<void> setFanSpeed(double speed, {String? printerId}) async =>
+      throw const PrintServerException(
+        PrintServerErrorKind.unsupported,
+        message: 'Prusa Connect has no print fan command',
+      );
+
+  /// Cameras watching the printer.
+  ///
+  /// [Webcam.snapshotUri] (`/api/v1/cameras/{name}/snapshot`) and
+  /// [Webcam.streamUri] (`/stream`, multipart MJPEG) need the same
+  /// credential: load a still image with [snapshot].
+  @override
+  Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
+    final id = await _deviceId(printerId);
+    final cameras = _items(await _object('api/v1/cameras', {'device': id}));
+    return [
+      for (final camera in cameras)
+        if (camera['name'] case final String name)
+          Webcam(
+            id: name,
+            name: name,
+            snapshotUri: camera['snapshot'] == false
+                ? null
+                : _rest.resolve(
+                    'api/v1/cameras/${Uri.encodeComponent(name)}/snapshot',
+                  ),
+            streamUri: camera['stream'] == true
+                ? _rest.resolve(
+                    'api/v1/cameras/${Uri.encodeComponent(name)}/stream',
+                  )
+                : null,
+            service: camera['stream'] == true
+                ? WebcamService.mjpegStreamer
+                : WebcamService.unknown,
+            targetFps: switch (PrusaConnectParsing.toInt(
+              camera['min_interval_ms'],
+            )) {
+              final int ms when ms > 0 => (1000 / ms).floor(),
+              _ => null,
+            },
+          ),
+    ];
+  });
+
+  /// The latest still image of [webcam], or `null` if the camera has none
+  /// yet.
+  Future<Uint8List?> snapshot(Webcam webcam) => guardRest(() async {
+    final uri = webcam.snapshotUri;
+    if (uri == null) return null;
+    final response = (await _rest.download(
+      uri.toString(),
+      headers: const {'accept': 'image/*'},
+    )).ensureSuccess();
+    if (response.statusCode == 204 || response.bodyBytes.isEmpty) return null;
+    return response.bodyBytes;
+  });
 
   @override
   Future<void> close() async {

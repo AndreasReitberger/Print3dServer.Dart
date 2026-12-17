@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:ar_rest_api_client/ar_rest_api_client.dart'
+    show ServerSentEvent;
 import 'package:ar_rest_api_client/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -188,10 +192,101 @@ void main() {
         credentials,
         httpClient: fixtures,
         pollInterval: const Duration(milliseconds: 1),
+        liveEvents: false,
       );
       addTearDown(polling.close);
       final updates = await polling.watch(printerId: _coreOne).take(2).toList();
       expect(updates.map((s) => s.printerId), [_coreOne, _coreOne]);
+    });
+  });
+
+  group('live events', () {
+    late FixtureClient fixtures;
+    late FakeEventStreamClient events;
+    late PrusaConnectClient prusa;
+
+    setUp(() {
+      fixtures = FixtureClient.fromDirectory(_fixtures);
+      events = FakeEventStreamClient();
+      prusa = PrusaConnectClient(
+        connection,
+        credentials,
+        httpClient: _Router(fixtures, events),
+        pollInterval: const Duration(milliseconds: 5),
+      );
+    });
+
+    tearDown(() => prusa.close());
+
+    ServerSentEvent cloudEvent(String type, [Object? data]) => ServerSentEvent(
+      event: type,
+      data: jsonEncode({
+        'specversion': '1.0',
+        'type': type,
+        'source': 'device:$_coreOne',
+        'data': ?data,
+      }),
+    );
+
+    test('watch follows the telemetry of the device', () async {
+      final updates = StreamIterator(prusa.watch(printerId: _coreOne));
+      addTearDown(updates.cancel);
+
+      expect(await updates.moveNext(), isTrue);
+      expect(updates.current.progress, closeTo(0.39, 1e-9));
+      final stream = await events.onConnection.first;
+      expect(stream.request.url.queryParameters, {
+        'origins': 'device:$_coreOne',
+        'interval_ms': '1000',
+      });
+      expect(
+        stream.request.headers['authorization'],
+        'Bearer paired-token-1f2e',
+      );
+
+      const telemetry = 'com.prusa.connect.device.telemetry.sampled';
+      stream
+        ..send(cloudEvent(telemetry, {'path': '/job/progress', 'value': 50}))
+        ..send(
+          cloudEvent(telemetry, {'path': '/tools/0/nozzle_temp', 'value': 170}),
+        );
+      expect(await updates.moveNext(), isTrue);
+      expect(updates.current.progress, 0.5);
+      expect(updates.current.temperatures.first.actual, 170);
+
+      // A state change reads the whole device again.
+      stream.send(cloudEvent('com.prusa.connect.device.state.changed'));
+      expect(await updates.moveNext(), isTrue);
+      expect(updates.current.progress, closeTo(0.39, 1e-9));
+    });
+
+    test('watch polls when the event stream is refused', () async {
+      events.nextStatus.add(404);
+      final seen = <Object>[];
+      final done = Completer<void>();
+      final subscription = prusa
+          .watch(printerId: _coreOne)
+          .listen(
+            (status) {
+              seen.add(status);
+              if (seen.length == 3 && !done.isCompleted) done.complete();
+            },
+            onError: (Object error) {
+              seen.add(error);
+            },
+          );
+      addTearDown(subscription.cancel);
+      await done.future;
+      expect(seen[0], isA<PrinterStatus>());
+      expect(
+        seen[1],
+        isA<PrintServerException>().having(
+          (e) => e.kind,
+          'kind',
+          PrintServerErrorKind.notFound,
+        ),
+      );
+      expect(seen[2], isA<PrinterStatus>());
     });
   });
 
@@ -301,6 +396,187 @@ void main() {
         throwsPrintServerException(PrintServerErrorKind.notFound),
       );
     });
+
+    group('control', () {
+      late List<http.Request> requests;
+      late Map<String, http.Response Function(http.Request)> routes;
+      late PrusaConnectClient client;
+
+      setUp(() {
+        requests = [];
+        routes = {
+          'GET /api/v1/devices': (_) => json({
+            'items': [
+              {'id': 'dev-1', 'name': 'MK4S'},
+            ],
+            'total': 1,
+          }),
+          'POST /api/v1/devices/dev-1/commands': (_) =>
+              json({'command_id': 7, 'ok': true}),
+        };
+        client = clientFor(
+          MockClient((request) async {
+            requests.add(request);
+            final route = routes['${request.method} ${request.url.path}'];
+            return route?.call(request) ?? json({'code': 'x'}, 404);
+          }),
+        );
+      });
+
+      Object? body(http.Request request) => jsonDecode(request.body);
+
+      test('pause, resume and cancel send device commands', () async {
+        await client.pause(printerId: 'dev-1');
+        await client.resume(printerId: 'dev-1');
+        await client.cancel();
+        expect(
+          requests
+              .where((r) => r.method == 'POST')
+              .map((r) => (body(r)! as Map)['verb']),
+          [
+            'core.command.pause_print',
+            'core.command.resume_print',
+            'core.command.stop_print',
+          ],
+        );
+      });
+
+      test('a refused command is a conflict', () async {
+        routes['POST /api/v1/devices/dev-1/commands'] = (_) =>
+            json({'command_id': 8, 'ok': false, 'machine_reason': 'busy'});
+        await expectLater(
+          client.pause(printerId: 'dev-1'),
+          throwsPrintServerException(PrintServerErrorKind.conflict),
+        );
+      });
+
+      test('temperatures map to the heater commands', () async {
+        await client.setTemperature('nozzle', 215.4, printerId: 'dev-1');
+        await client.setTemperature('bed', 60, printerId: 'dev-1');
+        await client.setTemperature('chamber', 35, printerId: 'dev-1');
+        expect(requests.where((r) => r.method == 'POST').map(body), [
+          {
+            'verb': 'core.command.set_nozzle_temperature',
+            'args': {'nozzle_temperature': '215'},
+          },
+          {
+            'verb': 'core.command.set_bed_temperature',
+            'args': {'bed_temperature': '60'},
+          },
+          {
+            'verb': 'core.command.set_chamber_target_temp',
+            'args': {'chamber.target_temp': '35'},
+          },
+        ]);
+        expect(() => client.setTemperature('fan', 20), throwsArgumentError);
+        await expectLater(
+          client.setFanSpeed(0.5),
+          throwsPrintServerException(PrintServerErrorKind.unsupported),
+        );
+      });
+
+      test('G-code is sent line by line', () async {
+        routes['POST /api/v1/devices/dev-1/gcode'] = (_) => json({'ok': true});
+        await client.sendGcode('G28\n\n  M104 S0  \n', printerId: 'dev-1');
+        expect(body(requests.last), {
+          'lines': ['G28', 'M104 S0'],
+        });
+      });
+
+      test('G-code without the grant is forbidden', () async {
+        routes['POST /api/v1/devices/dev-1/gcode'] = (_) =>
+            json({'code': 'core.auth/FORBIDDEN'}, 403);
+        await expectLater(
+          client.sendGcode('G28', printerId: 'dev-1'),
+          throwsPrintServerException(PrintServerErrorKind.forbidden),
+        );
+      });
+
+      test('upload replaces the file and starts the print', () async {
+        routes['GET /api/v1/storages'] = (_) => json({
+          'items': [
+            {'name': 'archive', 'write': false},
+            {'name': 'local', 'write': true},
+          ],
+        });
+        routes['PUT /api/v1/storages/local/content'] = (_) =>
+            json({'path': 'parts/clip.bgcode'}, 201);
+        routes['GET /api/v1/devices/dev-1/storages'] = (_) => json({
+          'items': [
+            {'name': 'usb', 'mountpoint': '/usb'},
+          ],
+        });
+        routes['POST /api/v1/devices/dev-1/print'] = (_) =>
+            json({'command_id': 9, 'ok': true});
+
+        final file = await client.upload(
+          'parts/clip.bgcode',
+          Uint8List.fromList([1, 2, 3]),
+          printerId: 'dev-1',
+          startPrint: true,
+        );
+        expect(file.path, 'local/parts/clip.bgcode');
+        expect(file.serverId, 'local');
+        expect(file.printerId, 'dev-1');
+        expect(file.size, 3);
+
+        final put = requests.firstWhere((r) => r.method == 'PUT');
+        expect(put.url.queryParameters, {
+          'path': 'parts/clip.bgcode',
+          'replace': 'true',
+        });
+        expect(put.bodyBytes, [1, 2, 3]);
+        expect(body(requests.last), {
+          'storage': 'local',
+          'source': 'parts/clip.bgcode',
+          'path': 'usb/clip.bgcode',
+          'keep_both': true,
+        });
+      });
+
+      test('an upload path may name the storage', () async {
+        routes['GET /api/v1/storages'] = (_) => json({
+          'items': [
+            {'name': 'local'},
+            {'name': 'scratch'},
+          ],
+        });
+        routes['PUT /api/v1/storages/scratch/content'] = (_) => json({}, 201);
+        final file = await client.upload('scratch/clip.bgcode', Uint8List(0));
+        expect(file.path, 'scratch/clip.bgcode');
+      });
+
+      test('webcams are the cameras of the device', () async {
+        routes['GET /api/v1/cameras'] = (_) => json({
+          'items': [
+            {
+              'name': 'cam 1',
+              'snapshot': true,
+              'stream': true,
+              'min_interval_ms': 500,
+            },
+            {'name': 'still', 'snapshot': true, 'stream': false},
+          ],
+        });
+        routes['GET /api/v1/cameras/cam%201/snapshot'] = (_) =>
+            http.Response.bytes(
+              [9, 9],
+              200,
+              headers: {'content-type': 'image/jpeg'},
+            );
+        final cams = await client.webcams(printerId: 'dev-1');
+        expect(requests.last.url.queryParameters, {'device': 'dev-1'});
+        expect(cams.map((c) => c.name), ['cam 1', 'still']);
+        expect(
+          cams.first.streamUri.toString(),
+          'http://printer.local:8080/api/v1/cameras/cam%201/stream',
+        );
+        expect(cams.first.service, WebcamService.mjpegStreamer);
+        expect(cams.first.targetFps, 2);
+        expect(cams.last.streamUri, isNull);
+        expect(await client.snapshot(cams.first), [9, 9]);
+      });
+    });
   });
 
   group('parsing', () {
@@ -370,4 +646,18 @@ void main() {
       );
     });
   });
+}
+
+/// Sends the event stream to [events] and everything else to [other].
+final class _Router extends http.BaseClient {
+  new(this.other, this.events);
+
+  final http.Client other;
+  final http.Client events;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      request.url.path == '/api/v1/events'
+      ? events.send(request)
+      : other.send(request);
 }
