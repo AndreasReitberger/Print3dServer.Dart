@@ -1,3 +1,11 @@
+## 0.0.13
+
+- Repetier-only extras: `externalCommands()` and `runExternalCommand`,
+  `webCalls()` and `executeWebCall` (URL and POST body stay on the
+  server), `gpioPins()` (read-only), `script(name)` and `runScript`,
+  `setShutdownAfterPrint`, and `consoleLog()` from `response`
+  (`RepetierConsoleLog`, `RepetierConsoleLine`).
+
 ## 0.0.12
 
 - Job queue: `jobQueue()` (`RepetierQueuedJob` with render images of the

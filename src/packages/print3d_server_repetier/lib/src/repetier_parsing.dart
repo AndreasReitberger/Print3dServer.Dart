@@ -1,5 +1,6 @@
 import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_repetier/src/repetier_control.dart';
+import 'package:print3d_server_repetier/src/repetier_extras.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_history.dart';
 import 'package:print3d_server_repetier/src/repetier_queue.dart';
@@ -429,6 +430,63 @@ abstract final class RepetierParsing {
   static DateTime? _unixSeconds(Object? value) => value is num && value > 0
       ? DateTime.fromMillisecondsSinceEpoch((value * 1000).round(), isUtc: true)
       : null;
+
+  static String? _text(Map<String, dynamic> json, String key) =>
+      switch (json[key]) {
+        final String value when value.isNotEmpty => value,
+        _ => null,
+      };
+
+  /// A `listExternalCommands` entry.
+  static RepetierExternalCommand externalCommand(Map<String, dynamic> json) =>
+      RepetierExternalCommand(
+        id: (json['id'] as num).toInt(),
+        name: json['name'] as String? ?? '',
+        confirm: _text(json, 'confirm'),
+      );
+
+  /// A `webCallsList` entry (without URL and POST body).
+  static RepetierWebCall webCall(Map<String, dynamic> json) => RepetierWebCall(
+    name: json['name'] as String,
+    displayName: _text(json, 'show_name'),
+    question: _text(json, 'question'),
+    icon: _text(json, 'icon'),
+    printerId: _text(json, 'slug'),
+    showInMenu: json['show_in_menu'] == true,
+    position: (json['pos'] as num?)?.toInt(),
+  );
+
+  /// A `GPIOGetList` entry.
+  static RepetierGpioPin gpioPin(Map<String, dynamic> json) => RepetierGpioPin(
+    name: json['name'] as String? ?? '',
+    uuid: _text(json, 'uuid'),
+    displayName: _text(json, 'display'),
+    description: _text(json, 'description'),
+    state: json['state'] as bool?,
+    printerId: _text(json, 'slug'),
+    showInMenu: json['showInMenu'] == true,
+    confirm: json['securityQuestion'] == true,
+    error: _text(json, 'error'),
+  );
+
+  /// The answer of `response`.
+  static RepetierConsoleLog consoleLog(Object? json) {
+    final map = json! as Map<String, dynamic>;
+    final lines = (map['lines'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+    return RepetierConsoleLog(
+      lines: [
+        for (final line in lines)
+          RepetierConsoleLine(
+            id: (line['id'] as num).toInt(),
+            text: line['text'] as String? ?? '',
+            type: (line['type'] as num?)?.toInt() ?? 0,
+            time: _text(line, 'time'),
+          ),
+      ],
+      lastId: (map['lastid'] as num?)?.toInt() ?? 0,
+    );
+  }
 
   static Duration _seconds(num value) =>
       Duration(milliseconds: (value * 1000).round());

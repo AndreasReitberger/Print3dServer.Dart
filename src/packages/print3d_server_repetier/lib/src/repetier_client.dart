@@ -8,6 +8,7 @@ import 'package:print3d_server_core/print3d_server_core.dart'
     hide packageName, packageVersion;
 import 'package:print3d_server_repetier/src/package_info.dart';
 import 'package:print3d_server_repetier/src/repetier_control.dart';
+import 'package:print3d_server_repetier/src/repetier_extras.dart';
 import 'package:print3d_server_repetier/src/repetier_files.dart';
 import 'package:print3d_server_repetier/src/repetier_history.dart';
 import 'package:print3d_server_repetier/src/repetier_parsing.dart';
@@ -38,6 +39,10 @@ import 'package:print3d_server_repetier/src/repetier_queue.dart';
 ///
 /// Job queue and messages: [jobQueue], [startQueuedJob], [removeQueuedJob],
 /// [messages] and [dismissMessage].
+///
+/// Repetier-only extras: [externalCommands], [runExternalCommand],
+/// [webCalls], [executeWebCall], [gpioPins], [script], [runScript],
+/// [setShutdownAfterPrint] and [consoleLog].
 final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
@@ -781,6 +786,127 @@ final class RepetierClient implements PrintServerControl {
       }),
     );
   });
+
+  /// Commands the server runs on its host (`listExternalCommands`).
+  Future<List<RepetierExternalCommand>> externalCommands({String? printerId}) =>
+      guardRest(() async {
+        final json = await _command(
+          await _slug(printerId),
+          'listExternalCommands',
+        );
+        return [
+          for (final c in RepetierParsing.list(json))
+            RepetierParsing.externalCommand(c),
+        ];
+      });
+
+  /// Runs the external command [id] (`runExternalCommand`). Ask the user
+  /// [RepetierExternalCommand.confirm] first.
+  Future<void> runExternalCommand(int id, {String? printerId}) {
+    RangeError.checkNotNegative(id, 'id');
+    return guardRest(() async {
+      RepetierParsing.checkOk(
+        await _command(await _slug(printerId), 'runExternalCommand', {
+          'id': id,
+        }),
+      );
+    });
+  }
+
+  /// Web calls configured on the server (`webCallsList`).
+  Future<List<RepetierWebCall>> webCalls({String? printerId}) =>
+      guardRest(() async {
+        final json = await _command(await _slug(printerId), 'webCallsList');
+        final list = (json! as Map<String, dynamic>)['list'] as List<dynamic>?;
+        return [
+          for (final c in (list ?? const []).cast<Map<String, dynamic>>())
+            RepetierParsing.webCall(c),
+        ];
+      });
+
+  /// Runs the web call [name] (`webCallExecute`) with the answers [params]
+  /// to its question.
+  Future<void> executeWebCall(
+    String name, {
+    List<String> params = const [],
+    String? printerId,
+  }) {
+    if (name.isEmpty) throw ArgumentError.value(name, 'name', 'is empty');
+    return guardRest(() async {
+      RepetierParsing.checkOk(
+        await _command(await _slug(printerId), 'webCallExecute', {
+          'name': name,
+          'params': params,
+        }),
+      );
+    });
+  }
+
+  /// GPIO pins configured on the server (`GPIOGetList`), read-only.
+  Future<List<RepetierGpioPin>> gpioPins({String? printerId}) =>
+      guardRest(() async {
+        final json = await _command(await _slug(printerId), 'GPIOGetList');
+        final list = (json! as Map<String, dynamic>)['list'] as List<dynamic>?;
+        return [
+          for (final p in (list ?? const []).cast<Map<String, dynamic>>())
+            RepetierParsing.gpioPin(p),
+        ];
+      });
+
+  /// The printer script [name] (`getScript`), for example `start`, `end`,
+  /// `kill` or `pause`.
+  Future<RepetierScript> script(String name, {String? printerId}) {
+    if (name.isEmpty) throw ArgumentError.value(name, 'name', 'is empty');
+    return guardRest(() async {
+      final json =
+          (await _command(await _slug(printerId), 'getScript', {'name': name}))!
+              as Map<String, dynamic>;
+      return RepetierScript(
+        name: json['name'] as String? ?? name,
+        content: json['script'] as String? ?? '',
+      );
+    });
+  }
+
+  /// Runs the printer script [name] (`runScript`).
+  Future<void> runScript(String name, {String? printerId}) {
+    if (name.isEmpty) throw ArgumentError.value(name, 'name', 'is empty');
+    return guardRest(() async {
+      RepetierParsing.checkOk(
+        await _command(await _slug(printerId), 'runScript', {'script': name}),
+      );
+    });
+  }
+
+  /// Whether the server shuts the printer down after the current print
+  /// (`setShutdownAfterPrint`).
+  Future<void> setShutdownAfterPrint(bool shutdown, {String? printerId}) =>
+      guardRest(() async {
+        RepetierParsing.checkOk(
+          await _command(await _slug(printerId), 'setShutdownAfterPrint', {
+            // Sent as a string, like the C# reference client does.
+            'shutdown': '$shutdown',
+          }),
+        );
+      });
+
+  /// Lines of the printer communication after the id [start] (`response`).
+  /// [filter] is the server's bit mask of line types; poll with the
+  /// returned [RepetierConsoleLog.lastId].
+  Future<RepetierConsoleLog> consoleLog({
+    int start = 0,
+    int? filter,
+    String? printerId,
+  }) {
+    RangeError.checkNotNegative(start, 'start');
+    return guardRest(() async {
+      final json = await _command(await _slug(printerId), 'response', {
+        'start': start,
+        'filter': ?filter,
+      });
+      return RepetierParsing.consoleLog(json);
+    });
+  }
 
   /// Storage space of the server (`freeSpace`).
   Future<RepetierDiskSpace> freeSpace({String? printerId}) => guardRest(
