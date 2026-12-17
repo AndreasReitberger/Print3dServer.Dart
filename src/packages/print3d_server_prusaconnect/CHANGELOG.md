@@ -1,3 +1,14 @@
+## 0.0.2
+
+- App pairing (OAuth 2.0 device authorization grant, RFC 8628):
+  `PrusaConnectPairing.request(appName, scopes:)` returns the code to show
+  and the approval page (`PrusaConnectPairingRequest`),
+  `waitForApproval` polls at the server's interval (slowing down when asked)
+  and returns the `PrusaConnectCredential` (token, expiry, scopes). Denied,
+  expired and unknown pairings end with `forbidden`, `timeout` and
+  `notFound`; a `RestCancelToken` cancels the wait.
+- `PrusaConnectScope` (`read`, `operate`, `administer`).
+
 ## 0.0.1
 
 - `PrusaConnectClient` for Prusa Connect, the self-hosted printer server by

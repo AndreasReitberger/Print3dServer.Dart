@@ -9,4 +9,5 @@ library;
 
 export 'src/package_info.dart';
 export 'src/prusaconnect_client.dart';
+export 'src/prusaconnect_pairing.dart';
 export 'src/prusaconnect_parsing.dart' show prusaConnectJobSettledEvent;
