@@ -491,3 +491,52 @@ final class KlipperStatus {
       ? List.unmodifiable(value.whereType<num>().map((v) => v.toDouble()))
       : null;
 }
+
+/// Target range of a heater or temperature fan from Klipper's configuration
+/// (`min_temp` and `max_temp`).
+///
+/// Klipper rejects a target outside this range; a target of 0 (off) is
+/// always accepted.
+final class KlipperHeaterLimits {
+  /// Creates limits from `min_temp` and `max_temp`.
+  const new({required this.min, required this.max});
+
+  /// Reads `configfile.settings`: every section with `min_temp` and
+  /// `max_temp` whose name is a heater (`extruder*`, `heater_bed`,
+  /// `heater_generic <name>`) or `temperature_fan <name>`, keyed by object
+  /// name. Other sections are skipped.
+  static Map<String, KlipperHeaterLimits> fromSettings(Object? settings) {
+    if (settings is! Map<String, dynamic>) return const {};
+    final limits = <String, KlipperHeaterLimits>{};
+    for (final MapEntry(:key, :value) in settings.entries) {
+      if (value is! Map<String, dynamic>) continue;
+      final type = key.split(' ').first;
+      final heater =
+          KlipperObjects._extruder.hasMatch(type) ||
+          type == 'heater_bed' ||
+          type == 'heater_generic' ||
+          type == 'temperature_fan';
+      final min = value['min_temp'];
+      final max = value['max_temp'];
+      if (!heater || min is! num || max is! num || max < min) continue;
+      limits[key] = KlipperHeaterLimits(
+        min: min.toDouble(),
+        max: max.toDouble(),
+      );
+    }
+    return Map.unmodifiable(limits);
+  }
+
+  /// Lowest target other than 0 (`min_temp`).
+  final double min;
+
+  /// Highest target (`max_temp`).
+  final double max;
+
+  /// Whether Klipper accepts [target]: 0 (off) or within [min] and [max].
+  bool accepts(double target) =>
+      target == 0 || (target >= min && target <= max);
+
+  @override
+  String toString() => 'KlipperHeaterLimits($min, $max)';
+}
