@@ -1,0 +1,40 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/storages/local/files",
+    "query": {
+      "path": "parts"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "name": "cube10-mmu3.bgcode",
+          "path": "parts/cube10-mmu3.bgcode",
+          "folder": false,
+          "size": 15512,
+          "modified": "2026-12-17T11:45:48Z",
+          "sha256": "546e5f1da419db9f243f1211d31ccbaaa3940b144294bc55956d8d2d56e8cc25"
+        },
+        {
+          "name": "bracket.bgcode",
+          "path": "parts/bracket.bgcode",
+          "folder": false,
+          "size": 12388,
+          "modified": "2026-12-17T11:45:48Z",
+          "sha256": "67e8ca0f01629a05fc58dcf6891543bb68ebcffd54cbdb8a2a2482452a47073a"
+        },
+        {
+          "name": "readme.png",
+          "path": "parts/readme.png",
+          "folder": false,
+          "size": 4,
+          "modified": "2026-12-17T11:45:48Z",
+          "sha256": "8080cd1d636d28b227689516fdadfd2aaed94e57b113db13523a38b51d0d09e9"
+        }
+      ]
+    }
+  }
+}

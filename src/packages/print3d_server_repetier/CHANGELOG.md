@@ -1,3 +1,7 @@
+## 0.0.14
+
+- Requires `print3d_server_core` 0.0.13.
+
 ## 0.0.13
 
 - Repetier-only extras: `externalCommands()` and `runExternalCommand`,

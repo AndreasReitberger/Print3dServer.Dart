@@ -1,3 +1,7 @@
+## 0.0.19
+
+- Requires `print3d_server_core` 0.0.13.
+
 ## 0.0.18
 
 - Heater limits: `heaterLimits()` reads `min_temp` and `max_temp` of

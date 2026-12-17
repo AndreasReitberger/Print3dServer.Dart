@@ -11,3 +11,4 @@ workspace:
   - packages/print3d_server_moonraker
   - packages/print3d_server_repetier
   - packages/print3d_server_prusalink
+  - packages/print3d_server_prusaconnect

@@ -1,0 +1,63 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/history/facts",
+    "query": {
+      "types": "com.prusa.connect.device.job.settled",
+      "origins": "device:3707e8db-016a-4c46-afb1-92552f8c8f18,device:c991b641-0be6-4c5a-a39e-57dfaae2a26b"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "at": "2026-12-17T02:40:03.486442Z",
+          "origin": "device:c991b641-0be6-4c5a-a39e-57dfaae2a26b",
+          "type": "com.prusa.connect.device.job.settled",
+          "sequence": 196,
+          "epoch": "demo-backfill",
+          "payload": {
+            "job_id": "01a281ba-b9be-7827-8b1a-72765316ec18",
+            "device_job_id": "1101",
+            "path": "usb/gear-housing.bgcode",
+            "display_name": "gear-housing.bgcode",
+            "started": "2026-12-17T02:00:27.838143Z",
+            "ended": "2026-12-17T02:40:03.486442Z",
+            "outcome": "finished",
+            "machine_state": "FINISHED",
+            "progress": 100,
+            "time_printing_s": 2375,
+            "time_printing_known": true,
+            "filament_used_mm": 1900.5186391464003,
+            "filament_used_known": true
+          }
+        },
+        {
+          "at": "2026-12-17T07:53:08.520492Z",
+          "origin": "device:3707e8db-016a-4c46-afb1-92552f8c8f18",
+          "type": "com.prusa.connect.device.job.settled",
+          "sequence": 291,
+          "epoch": "demo-backfill",
+          "payload": {
+            "job_id": "01a28230-55aa-7ce2-823f-60e67b9b6569",
+            "device_job_id": "1095",
+            "path": "usb/benchy.bgcode",
+            "display_name": "benchy.bgcode",
+            "started": "2026-12-17T04:08:55.466132Z",
+            "ended": "2026-12-17T07:53:08.520492Z",
+            "outcome": "finished",
+            "machine_state": "FINISHED",
+            "progress": 100,
+            "time_printing_s": 13453,
+            "time_printing_known": true,
+            "filament_used_mm": 10762.443488260002,
+            "filament_used_known": true
+          }
+        }
+      ],
+      "cursor": "",
+      "incomplete": false
+    }
+  }
+}

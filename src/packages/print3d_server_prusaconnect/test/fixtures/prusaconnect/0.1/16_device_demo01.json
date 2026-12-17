@@ -1,0 +1,123 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/devices/13af3055-189b-41c9-abb8-44f1cc29e267"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "kind": "printer",
+      "id": "13af3055-189b-41c9-abb8-44f1cc29e267",
+      "name": "CoreOne DEMO-01",
+      "vendor": "Prusa",
+      "model": "CoreOne",
+      "firmware": "6.4.0-0",
+      "serial": "DEMO-01",
+      "driver": "xbuddy",
+      "unit_uid": "UNIT-DEMO-01",
+      "connected": true,
+      "profile_matched": true,
+      "state": {
+        "/axis/x": 0,
+        "/axis/y": 0,
+        "/axis/z": 31.8,
+        "/build_volume/x": 250,
+        "/build_volume/y": 220,
+        "/build_volume/z": 270,
+        "/chamber/fan_1_rpm": 3000,
+        "/chamber/fan_2_rpm": 3000,
+        "/chamber/fan_pwm_target": -1,
+        "/chamber/led_intensity": 100,
+        "/flow": 100,
+        "/job/id": 3,
+        "/job/objects": [
+          {
+            "id": 0,
+            "cancelled": false
+          },
+          {
+            "id": 1,
+            "cancelled": false
+          }
+        ],
+        "/job/path": "/usb/tangle.bgcode",
+        "/job/progress": 39,
+        "/job/state": "PRINTING",
+        "/job/time_printing": 159,
+        "/job/time_remaining": 248,
+        "/network/hostname": "prusa-coreone",
+        "/network/lan_ipv4": "192.0.2.10",
+        "/network/lan_mac": "00:00:5e:00:53:01",
+        "/speed": 100,
+        "/state": "PRINTING",
+        "/temperature/bed": 60,
+        "/temperature/bed_target": 60,
+        "/temperature/chamber_target": 0,
+        "/tool_count": 1,
+        "/tools/0/active": true,
+        "/tools/0/enabled": true,
+        "/tools/0/features/nozzle_diameter": 0.4,
+        "/tools/0/features/nozzle_hardened": false,
+        "/tools/0/features/nozzle_high_flow": false,
+        "/tools/0/feeder/slot_count": 0,
+        "/tools/0/material_package_instance/package/material/abbreviation": "PLA",
+        "/tools/0/nozzle_target_temp": 215,
+        "/tools/0/nozzle_temp": 215,
+        "/tools/0/type": "FFF_PRINT_HEAD"
+      },
+      "job": {
+        "id": "01a283d2-23ed-7208-a7e8-a474e8cff36b",
+        "device_job_id": "3",
+        "path": "/usb/tangle.bgcode",
+        "display_name": "tangle.bgcode",
+        "state": "PRINTING",
+        "progress": 39,
+        "time_remaining_ms": 248000,
+        "running": true,
+        "object_count": 2,
+        "objects": [
+          {
+            "id": 0,
+            "cancelled": false
+          },
+          {
+            "id": 1,
+            "cancelled": false
+          }
+        ]
+      },
+      "tools": {
+        "tool_count": 1,
+        "tools": {
+          "0": {
+            "type": "FFF_PRINT_HEAD",
+            "active": true,
+            "features": {
+              "nozzle_diameter": 0.4,
+              "nozzle_high_flow": false,
+              "nozzle_hardened": false
+            },
+            "feeder": null,
+            "material_package_instance": {
+              "package": {
+                "material": {
+                  "abbreviation": "PLA"
+                }
+              }
+            },
+            "nozzle_temp": 215,
+            "nozzle_target_temp": 215
+          }
+        }
+      },
+      "build_volume": {
+        "x_mm": 250,
+        "y_mm": 220,
+        "z_mm": 270
+      },
+      "tags": [],
+      "labels": {},
+      "issues": []
+    }
+  }
+}

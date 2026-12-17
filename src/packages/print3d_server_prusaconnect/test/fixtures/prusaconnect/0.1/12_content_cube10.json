@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/storages/local/content",
+    "query": {
+      "path": "cube10.bgcode"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": "GCDE\u0001\u0000\u0000\u0000",
+    "headers": {
+      "content-type": "application/octet-stream"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/storages"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "name": "local",
+          "display_name": "local",
+          "browse": true,
+          "write": true,
+          "move": true,
+          "ranges": false,
+          "download_url": false,
+          "allowed_extensions": [
+            ".gcode",
+            ".bgcode",
+            ".gco",
+            ".g",
+            ".stl",
+            ".3mf",
+            ".obj",
+            ".bbf",
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".webp",
+            ".gif"
+          ]
+        },
+        {
+          "name": "scratch",
+          "display_name": "Temporary",
+          "browse": true,
+          "write": true,
+          "move": true,
+          "ranges": false,
+          "download_url": false,
+          "allowed_extensions": []
+        }
+      ]
+    }
+  }
+}

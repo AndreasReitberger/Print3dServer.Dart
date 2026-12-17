@@ -1,0 +1,689 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/devices",
+    "query": {
+      "sort": "name",
+      "limit": "100",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "kind": "printer",
+          "id": "13af3055-189b-41c9-abb8-44f1cc29e267",
+          "name": "CoreOne DEMO-01",
+          "vendor": "Prusa",
+          "model": "CoreOne",
+          "firmware": "6.4.0-0",
+          "serial": "DEMO-01",
+          "driver": "xbuddy",
+          "unit_uid": "UNIT-DEMO-01",
+          "connected": true,
+          "profile_matched": true,
+          "state": {
+            "/axis/x": 0,
+            "/axis/y": 0,
+            "/axis/z": 31.8,
+            "/build_volume/x": 250,
+            "/build_volume/y": 220,
+            "/build_volume/z": 270,
+            "/chamber/fan_1_rpm": 3000,
+            "/chamber/fan_2_rpm": 3000,
+            "/chamber/fan_pwm_target": -1,
+            "/chamber/led_intensity": 100,
+            "/flow": 100,
+            "/job/id": 3,
+            "/job/objects": [
+              {
+                "id": 0,
+                "cancelled": false
+              },
+              {
+                "id": 1,
+                "cancelled": false
+              }
+            ],
+            "/job/path": "/usb/tangle.bgcode",
+            "/job/progress": 39,
+            "/job/state": "PRINTING",
+            "/job/time_printing": 159,
+            "/job/time_remaining": 248,
+            "/network/hostname": "prusa-coreone",
+            "/network/lan_ipv4": "192.0.2.10",
+            "/network/lan_mac": "00:00:5e:00:53:01",
+            "/speed": 100,
+            "/state": "PRINTING",
+            "/temperature/bed": 60,
+            "/temperature/bed_target": 60,
+            "/temperature/chamber_target": 0,
+            "/tool_count": 1,
+            "/tools/0/active": true,
+            "/tools/0/enabled": true,
+            "/tools/0/features/nozzle_diameter": 0.4,
+            "/tools/0/features/nozzle_hardened": false,
+            "/tools/0/features/nozzle_high_flow": false,
+            "/tools/0/feeder/slot_count": 0,
+            "/tools/0/material_package_instance/package/material/abbreviation": "PLA",
+            "/tools/0/nozzle_target_temp": 215,
+            "/tools/0/nozzle_temp": 215,
+            "/tools/0/type": "FFF_PRINT_HEAD"
+          },
+          "job": {
+            "id": "01a283d2-23ed-7208-a7e8-a474e8cff36b",
+            "device_job_id": "3",
+            "path": "/usb/tangle.bgcode",
+            "display_name": "tangle.bgcode",
+            "state": "PRINTING",
+            "progress": 39,
+            "time_remaining_ms": 248000,
+            "running": true,
+            "object_count": 2,
+            "objects": [
+              {
+                "id": 0,
+                "cancelled": false
+              },
+              {
+                "id": 1,
+                "cancelled": false
+              }
+            ]
+          },
+          "tools": {
+            "tool_count": 1,
+            "tools": {
+              "0": {
+                "type": "FFF_PRINT_HEAD",
+                "active": true,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PLA"
+                    }
+                  }
+                },
+                "nozzle_temp": 215,
+                "nozzle_target_temp": 215
+              }
+            }
+          },
+          "build_volume": {
+            "x_mm": 250,
+            "y_mm": 220,
+            "z_mm": 270
+          },
+          "tags": [],
+          "labels": {},
+          "issues": []
+        },
+        {
+          "kind": "printer",
+          "id": "b9d32ae1-a3f6-4fc1-b8ec-83b673dd2dc6",
+          "name": "Klipper DEMO-06",
+          "vendor": "Klipper",
+          "model": "Klipper",
+          "firmware": "0.12.0",
+          "serial": "DEMO-06",
+          "driver": "demo-echo",
+          "unit_uid": "DEMO-06",
+          "connected": true,
+          "profile_matched": false,
+          "state": {
+            "/state": "IDLE",
+            "/temperature/bed": 23.4,
+            "/temperature/bed_target": 0,
+            "/tool_count": 1,
+            "/tools/0/active": true,
+            "/tools/0/enabled": true,
+            "/tools/0/nozzle_target_temp": 0,
+            "/tools/0/nozzle_temp": 26.4,
+            "/tools/0/type": "FFF_PRINT_HEAD"
+          },
+          "tools": {
+            "tool_count": 1,
+            "tools": {
+              "0": {
+                "type": "FFF_PRINT_HEAD",
+                "active": true,
+                "nozzle_temp": 26.4,
+                "nozzle_target_temp": null
+              }
+            }
+          },
+          "tags": [],
+          "labels": {},
+          "issues": [
+            {
+              "reason": "no_capability_profile",
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "kind": "printer",
+          "id": "c991b641-0be6-4c5a-a39e-57dfaae2a26b",
+          "name": "MK4S DEMO-02",
+          "vendor": "Prusa",
+          "model": "MK4S",
+          "firmware": "6.4.0-0",
+          "serial": "DEMO-02",
+          "driver": "xbuddy",
+          "unit_uid": "UNIT-DEMO-02",
+          "connected": true,
+          "profile_matched": true,
+          "state": {
+            "/axis/x": 0,
+            "/axis/y": 0,
+            "/axis/z": 0,
+            "/build_volume/x": 250,
+            "/build_volume/y": 210,
+            "/build_volume/z": 220,
+            "/dialog/buttons": [
+              "Continue",
+              "Cancel"
+            ],
+            "/dialog/code": "10101",
+            "/dialog/id": 1,
+            "/dialog/text": "Load filament and continue.",
+            "/dialog/title": "Filament runout",
+            "/flow": 100,
+            "/network/hostname": "prusa-mk4s",
+            "/network/lan_ipv4": "192.0.2.10",
+            "/network/lan_mac": "00:00:5e:00:53:01",
+            "/speed": 100,
+            "/state": "ATTENTION",
+            "/temperature/bed": 25,
+            "/temperature/bed_target": 0,
+            "/tool_count": 1,
+            "/tools/0.0/active": true,
+            "/tools/0.0/enabled": true,
+            "/tools/0.0/material_package_instance/package/material/abbreviation": "PLA",
+            "/tools/0.0/type": "FFF_FEEDER_SLOT",
+            "/tools/0.1/active": false,
+            "/tools/0.1/enabled": true,
+            "/tools/0.1/material_package_instance/package/material/abbreviation": "PETG",
+            "/tools/0.1/type": "FFF_FEEDER_SLOT",
+            "/tools/0.2/active": false,
+            "/tools/0.2/enabled": true,
+            "/tools/0.2/material_package_instance/package/material/abbreviation": "PLA",
+            "/tools/0.2/type": "FFF_FEEDER_SLOT",
+            "/tools/0.3/active": false,
+            "/tools/0.3/enabled": true,
+            "/tools/0.3/material_package_instance/package/material/abbreviation": "ASA",
+            "/tools/0.3/type": "FFF_FEEDER_SLOT",
+            "/tools/0.4/active": false,
+            "/tools/0.4/enabled": true,
+            "/tools/0.4/material_package_instance/package/material/abbreviation": "",
+            "/tools/0.4/type": "FFF_FEEDER_SLOT",
+            "/tools/0/active": true,
+            "/tools/0/enabled": true,
+            "/tools/0/features/nozzle_diameter": 0.4,
+            "/tools/0/features/nozzle_hardened": false,
+            "/tools/0/features/nozzle_high_flow": false,
+            "/tools/0/feeder/mmu_progress_code": 0,
+            "/tools/0/feeder/slot_count": 5,
+            "/tools/0/feeder/type": "MMU",
+            "/tools/0/heatbreak_fan_rpm": 8000,
+            "/tools/0/nozzle_target_temp": 0,
+            "/tools/0/nozzle_temp": 25,
+            "/tools/0/print_fan_rpm": 0,
+            "/tools/0/type": "FFF_PRINT_HEAD"
+          },
+          "tools": {
+            "tool_count": 1,
+            "tools": {
+              "0": {
+                "type": "FFF_PRINT_HEAD",
+                "active": true,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": {
+                  "slot_count": 5,
+                  "type": "MMU",
+                  "mmu_progress_code": 0
+                },
+                "nozzle_temp": 25,
+                "nozzle_target_temp": null,
+                "print_fan_rpm": 0,
+                "heatbreak_fan_rpm": 8000
+              },
+              "0.0": {
+                "type": "FFF_FEEDER_SLOT",
+                "active": true,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PLA"
+                    }
+                  }
+                }
+              },
+              "0.1": {
+                "type": "FFF_FEEDER_SLOT",
+                "active": false,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PETG"
+                    }
+                  }
+                }
+              },
+              "0.2": {
+                "type": "FFF_FEEDER_SLOT",
+                "active": false,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PLA"
+                    }
+                  }
+                }
+              },
+              "0.3": {
+                "type": "FFF_FEEDER_SLOT",
+                "active": false,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "ASA"
+                    }
+                  }
+                }
+              },
+              "0.4": {
+                "type": "FFF_FEEDER_SLOT",
+                "active": false,
+                "material_package_instance": null
+              }
+            }
+          },
+          "build_volume": {
+            "x_mm": 250,
+            "y_mm": 210,
+            "z_mm": 220
+          },
+          "tags": [],
+          "labels": {},
+          "issues": [
+            {
+              "reason": "awaiting_operator",
+              "severity": "error",
+              "detail": "Filament runout"
+            }
+          ]
+        },
+        {
+          "kind": "printer",
+          "id": "3707e8db-016a-4c46-afb1-92552f8c8f18",
+          "name": "XL DEMO-03",
+          "vendor": "Prusa",
+          "model": "XL",
+          "firmware": "6.4.0-0",
+          "serial": "DEMO-03",
+          "driver": "xbuddy",
+          "unit_uid": "UNIT-DEMO-03",
+          "connected": true,
+          "profile_matched": true,
+          "state": {
+            "/axis/x": 0,
+            "/axis/y": 0,
+            "/axis/z": 9.8,
+            "/build_volume/x": 360,
+            "/build_volume/y": 360,
+            "/build_volume/z": 360,
+            "/flow": 100,
+            "/job/id": 6,
+            "/job/objects": [
+              {
+                "id": 0,
+                "cancelled": false
+              },
+              {
+                "id": 1,
+                "cancelled": false
+              }
+            ],
+            "/job/path": "/usb/tangle.bgcode",
+            "/job/progress": 6,
+            "/job/state": "PRINTING",
+            "/job/time_printing": 49,
+            "/job/time_remaining": 736,
+            "/network/hostname": "prusa-xl",
+            "/network/lan_ipv4": "192.0.2.10",
+            "/network/lan_mac": "00:00:5e:00:53:01",
+            "/speed": 100,
+            "/state": "PRINTING",
+            "/temperature/bed": 60,
+            "/temperature/bed_target": 60,
+            "/tool_count": 5,
+            "/tools/0/active": true,
+            "/tools/0/enabled": true,
+            "/tools/0/features/nozzle_diameter": 0.4,
+            "/tools/0/features/nozzle_hardened": false,
+            "/tools/0/features/nozzle_high_flow": false,
+            "/tools/0/feeder/slot_count": 0,
+            "/tools/0/heatbreak_fan_rpm": 8000,
+            "/tools/0/material_package_instance/package/material/abbreviation": "PLA",
+            "/tools/0/nozzle_target_temp": 215,
+            "/tools/0/nozzle_temp": 215,
+            "/tools/0/print_fan_rpm": 6000,
+            "/tools/0/type": "FFF_PRINT_HEAD",
+            "/tools/1/active": false,
+            "/tools/1/enabled": true,
+            "/tools/1/features/nozzle_diameter": 0.4,
+            "/tools/1/features/nozzle_hardened": true,
+            "/tools/1/features/nozzle_high_flow": true,
+            "/tools/1/feeder/slot_count": 0,
+            "/tools/1/heatbreak_fan_rpm": 8000,
+            "/tools/1/material_package_instance/package/material/abbreviation": "PETG",
+            "/tools/1/nozzle_temp": 210,
+            "/tools/1/print_fan_rpm": 0,
+            "/tools/1/type": "FFF_PRINT_HEAD",
+            "/tools/2/active": false,
+            "/tools/2/enabled": true,
+            "/tools/2/features/nozzle_diameter": 0.4,
+            "/tools/2/features/nozzle_hardened": false,
+            "/tools/2/features/nozzle_high_flow": false,
+            "/tools/2/feeder/slot_count": 0,
+            "/tools/2/heatbreak_fan_rpm": 8000,
+            "/tools/2/material_package_instance/package/material/abbreviation": "ASA",
+            "/tools/2/nozzle_temp": 230,
+            "/tools/2/print_fan_rpm": 0,
+            "/tools/2/type": "FFF_PRINT_HEAD",
+            "/tools/3/active": false,
+            "/tools/3/enabled": true,
+            "/tools/3/features/nozzle_diameter": 0.4,
+            "/tools/3/features/nozzle_hardened": false,
+            "/tools/3/features/nozzle_high_flow": false,
+            "/tools/3/feeder/slot_count": 0,
+            "/tools/3/heatbreak_fan_rpm": 8000,
+            "/tools/3/material_package_instance/package/material/abbreviation": "PLA",
+            "/tools/3/nozzle_temp": 175,
+            "/tools/3/print_fan_rpm": 0,
+            "/tools/3/type": "FFF_PRINT_HEAD",
+            "/tools/4/active": false,
+            "/tools/4/enabled": true,
+            "/tools/4/features/nozzle_diameter": 0.4,
+            "/tools/4/features/nozzle_hardened": false,
+            "/tools/4/features/nozzle_high_flow": false,
+            "/tools/4/feeder/slot_count": 0,
+            "/tools/4/heatbreak_fan_rpm": 8000,
+            "/tools/4/material_package_instance/package/material/abbreviation": "PVA",
+            "/tools/4/nozzle_temp": 160,
+            "/tools/4/print_fan_rpm": 0,
+            "/tools/4/type": "FFF_PRINT_HEAD"
+          },
+          "job": {
+            "id": "01a283d3-931d-78ae-96a6-0979a5d25323",
+            "device_job_id": "6",
+            "path": "/usb/tangle.bgcode",
+            "display_name": "tangle.bgcode",
+            "state": "PRINTING",
+            "progress": 6,
+            "time_remaining_ms": 736000,
+            "running": true,
+            "object_count": 2,
+            "objects": [
+              {
+                "id": 0,
+                "cancelled": false
+              },
+              {
+                "id": 1,
+                "cancelled": false
+              }
+            ]
+          },
+          "tools": {
+            "tool_count": 5,
+            "tools": {
+              "0": {
+                "type": "FFF_PRINT_HEAD",
+                "active": true,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PLA"
+                    }
+                  }
+                },
+                "nozzle_temp": 215,
+                "nozzle_target_temp": 215,
+                "print_fan_rpm": 6000,
+                "heatbreak_fan_rpm": 8000
+              },
+              "1": {
+                "type": "FFF_PRINT_HEAD",
+                "active": false,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": true,
+                  "nozzle_hardened": true
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PETG"
+                    }
+                  }
+                },
+                "nozzle_temp": 210,
+                "print_fan_rpm": 0,
+                "heatbreak_fan_rpm": 8000
+              },
+              "2": {
+                "type": "FFF_PRINT_HEAD",
+                "active": false,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "ASA"
+                    }
+                  }
+                },
+                "nozzle_temp": 230,
+                "print_fan_rpm": 0,
+                "heatbreak_fan_rpm": 8000
+              },
+              "3": {
+                "type": "FFF_PRINT_HEAD",
+                "active": false,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PLA"
+                    }
+                  }
+                },
+                "nozzle_temp": 175,
+                "print_fan_rpm": 0,
+                "heatbreak_fan_rpm": 8000
+              },
+              "4": {
+                "type": "FFF_PRINT_HEAD",
+                "active": false,
+                "features": {
+                  "nozzle_diameter": 0.4,
+                  "nozzle_high_flow": false,
+                  "nozzle_hardened": false
+                },
+                "feeder": null,
+                "material_package_instance": {
+                  "package": {
+                    "material": {
+                      "abbreviation": "PVA"
+                    }
+                  }
+                },
+                "nozzle_temp": 160,
+                "print_fan_rpm": 0,
+                "heatbreak_fan_rpm": 8000
+              }
+            }
+          },
+          "build_volume": {
+            "x_mm": 360,
+            "y_mm": 360,
+            "z_mm": 360
+          },
+          "tags": [],
+          "labels": {},
+          "issues": []
+        }
+      ],
+      "total": 4,
+      "limit": 100,
+      "offset": 0,
+      "issues": {
+        "affected": 2,
+        "counts": {
+          "awaiting_operator": 1,
+          "departed": 0,
+          "disconnected": 0,
+          "frames_refused": 0,
+          "no_capability_profile": 1,
+          "telemetry_dropped": 0
+        },
+        "by_severity": {
+          "error": 1,
+          "info": 1,
+          "warning": 0
+        }
+      },
+      "filters": [
+        {
+          "param": "search",
+          "kind": "text",
+          "max_length": 96
+        },
+        {
+          "param": "state",
+          "kind": "multi",
+          "values": [
+            {
+              "value": "ATTENTION",
+              "count": 1
+            },
+            {
+              "value": "IDLE",
+              "count": 1
+            },
+            {
+              "value": "PRINTING",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "param": "model",
+          "kind": "multi",
+          "values": [
+            {
+              "value": "CoreOne",
+              "count": 1
+            },
+            {
+              "value": "Klipper",
+              "count": 1
+            },
+            {
+              "value": "MK4S",
+              "count": 1
+            },
+            {
+              "value": "XL",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "param": "severity",
+          "kind": "multi",
+          "values": [
+            {
+              "value": "error",
+              "count": 1
+            },
+            {
+              "value": "warning",
+              "count": 0
+            },
+            {
+              "value": "info",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "param": "tag",
+          "kind": "multi"
+        }
+      ],
+      "sorts": [
+        {
+          "field": "urgency",
+          "default_order": "asc"
+        },
+        {
+          "field": "name",
+          "default_order": "asc"
+        },
+        {
+          "field": "model",
+          "default_order": "asc"
+        },
+        {
+          "field": "state",
+          "default_order": "asc"
+        },
+        {
+          "field": "last_seen",
+          "default_order": "desc"
+        },
+        {
+          "field": "id",
+          "default_order": "asc"
+        },
+        {
+          "field": "camera",
+          "default_order": "asc"
+        }
+      ],
+      "sort": "name",
+      "order": "asc"
+    }
+  }
+}

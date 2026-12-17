@@ -1,3 +1,7 @@
+## 0.0.9
+
+- Requires `print3d_server_core` 0.0.13.
+
 ## 0.0.8
 
 - The webcam carries rotation (`rotate90`), flips and aspect ratio.
