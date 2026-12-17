@@ -232,6 +232,59 @@ void main() {
 
     setUp(() => requests = []);
 
+    test('reads heater limits from the configuration', () async {
+      final moonraker = client(
+        (_) => {
+          'status': {
+            'configfile': {
+              'settings': {
+                'extruder': {'min_temp': 0, 'max_temp': 280.0},
+                'extruder1': {'min_temp': 5, 'max_temp': 250},
+                'heater_bed': {'min_temp': 0, 'max_temp': 120},
+                'heater_generic chamber': {'min_temp': 0, 'max_temp': 70},
+                'temperature_fan mcu': {'min_temp': 0, 'max_temp': 90},
+                'temperature_sensor raspberry_pi': {
+                  'min_temp': 0,
+                  'max_temp': 100,
+                },
+                'printer': {'kinematics': 'corexy'},
+                'extruder2': {'max_temp': 300},
+              },
+            },
+          },
+        },
+      );
+      final limits = await moonraker.heaterLimits();
+      expect(
+        {
+          for (final MapEntry(:key, :value) in limits.entries)
+            key: (value.min, value.max),
+        },
+        {
+          'extruder': (0, 280),
+          'extruder1': (5, 250),
+          'heater_bed': (0, 120),
+          'heater_generic chamber': (0, 70),
+          'temperature_fan mcu': (0, 90),
+        },
+      );
+      expect(requests.single.path, '/printer/objects/query');
+      expect(requests.single.queryParameters, {'configfile': 'settings'});
+      final extruder1 = limits['extruder1']!;
+      expect(extruder1.accepts(0), isTrue);
+      expect(extruder1.accepts(3), isFalse);
+      expect(extruder1.accepts(250), isTrue);
+      expect(extruder1.accepts(251), isFalse);
+    });
+
+    test('heater limits are empty without settings', () async {
+      expect(
+        await client((_) => {'status': <String, dynamic>{}}).heaterLimits(),
+        isEmpty,
+      );
+      expect(KlipperHeaterLimits.fromSettings(null), isEmpty);
+    });
+
     test('lists printer objects', () async {
       final moonraker = client((_) => {'objects': _objects});
       final objects = await moonraker.printerObjects();

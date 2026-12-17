@@ -477,6 +477,27 @@ final class MoonrakerClient implements PrintServerControl {
     );
   });
 
+  /// Target ranges of all heaters and temperature fans from Klipper's
+  /// configuration (`configfile.settings`), keyed by object name such as
+  /// `extruder` or `heater_generic chamber`.
+  ///
+  /// Throws a [PrintServerException] with status code 503 while Klipper is
+  /// not connected.
+  Future<Map<String, KlipperHeaterLimits>> heaterLimits() =>
+      guardRest(() async {
+        final result = await _result<Map<String, dynamic>>(
+          'printer/objects/query',
+          {'configfile': 'settings'},
+        );
+        final status = result['status'];
+        final configfile = status is Map<String, dynamic>
+            ? status['configfile']
+            : null;
+        return KlipperHeaterLimits.fromSettings(
+          configfile is Map<String, dynamic> ? configfile['settings'] : null,
+        );
+      });
+
   /// Typed state of all objects of [KlipperObjects.subscription]
   /// (temperatures, fans, toolhead, job, Klippy state).
   ///

@@ -1,3 +1,9 @@
+## 0.0.18
+
+- Heater limits: `heaterLimits()` reads `min_temp` and `max_temp` of
+  extruders, bed, generic heaters and temperature fans from
+  `configfile.settings` (`KlipperHeaterLimits`, `accepts`).
+
 ## 0.0.17
 
 - Temperature presets of Mainsail and Fluidd from Moonraker's database:
