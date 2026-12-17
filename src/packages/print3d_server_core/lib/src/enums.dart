@@ -12,6 +12,10 @@ enum PrintServerType {
   /// PrusaLink, the local API of Original Prusa printers
   /// (https://github.com/prusa3d/Prusa-Link-Web).
   prusaLink,
+
+  /// Prusa Connect, the self-hosted printer server by Prusa Research
+  /// (https://github.com/prusa3d/prusa-connect), not the cloud service.
+  prusaConnect,
 }
 
 /// Features a connector can offer, see `PrintServerClient.capabilities`.

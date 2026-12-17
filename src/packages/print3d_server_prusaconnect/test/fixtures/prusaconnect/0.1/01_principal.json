@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/principal"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "principal": "user:operator",
+      "display_name": "Demo",
+      "username": "demo"
+    }
+  }
+}

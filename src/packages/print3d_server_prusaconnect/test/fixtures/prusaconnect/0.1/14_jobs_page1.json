@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/jobs",
+    "query": {
+      "limit": "2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "01a283d3-931d-78ae-96a6-0979a5d25323",
+          "device_job_id": "6",
+          "device_id": "3707e8db-016a-4c46-afb1-92552f8c8f18",
+          "path": "/usb/tangle.bgcode",
+          "display_name": "tangle.bgcode",
+          "state": "PRINTING",
+          "progress": 6,
+          "time_remaining_ms": 737000,
+          "started": "2026-12-17T11:46:50.413848143Z",
+          "object_count": 2,
+          "objects": [
+            {
+              "id": 0,
+              "cancelled": false
+            },
+            {
+              "id": 1,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "id": "01a283d2-23ed-7208-a7e8-a474e8cff36b",
+          "device_job_id": "3",
+          "device_id": "13af3055-189b-41c9-abb8-44f1cc29e267",
+          "path": "/usb/tangle.bgcode",
+          "display_name": "tangle.bgcode",
+          "state": "PRINTING",
+          "progress": 38,
+          "time_remaining_ms": 249000,
+          "started": "2026-12-17T11:45:16.578897511Z",
+          "object_count": 2,
+          "objects": [
+            {
+              "id": 0,
+              "cancelled": false
+            },
+            {
+              "id": 1,
+              "cancelled": false
+            }
+          ]
+        }
+      ],
+      "cursor": "MTc5NzUwNzkxNjU3ODg5NzUxMQAwMWEyODNkMi0yM2VkLTcyMDgtYTdlOC1hNDc0ZThjZmYzNmI",
+      "limit": 2
+    }
+  }
+}

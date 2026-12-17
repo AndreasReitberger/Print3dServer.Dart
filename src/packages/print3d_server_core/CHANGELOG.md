@@ -1,3 +1,8 @@
+## 0.0.13
+
+- `PrintServerType.prusaConnect` for Prusa Connect, the self-hosted
+  printer server (`print3d_server_prusaconnect`).
+
 ## 0.0.12
 
 - `Webcam`: `id`, `service` (`WebcamService`), `rotation`,

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "version": "0.1.0-beta.4",
+      "instance_id": "00000000-0000-4000-8000-000000000001"
+    }
+  }
+}

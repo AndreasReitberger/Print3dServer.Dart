@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/ui"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "title": "Prusa Connect",
+      "default_language": "en",
+      "theme": "system",
+      "api_reference": "/docs",
+      "printer_admission": "automatic",
+      "printer_custom_ca": false,
+      "documentation": "https://beta.prusa3d.com/connect-local/docs/0.1.0-beta.4/",
+      "dashboards": true,
+      "modules": true,
+      "upgrades": true,
+      "max_upload_bytes": 209715200,
+      "diagnostics": true
+    }
+  }
+}

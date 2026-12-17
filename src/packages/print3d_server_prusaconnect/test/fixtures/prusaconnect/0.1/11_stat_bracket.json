@@ -1,0 +1,101 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/storages/local/stat",
+    "query": {
+      "path": "parts/bracket.bgcode"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "name": "bracket.bgcode",
+      "path": "parts/bracket.bgcode",
+      "folder": false,
+      "size": 12388,
+      "modified": "2026-12-17T11:45:48Z",
+      "sha256": "67e8ca0f01629a05fc58dcf6891543bb68ebcffd54cbdb8a2a2482452a47073a",
+      "print": {
+        "estimated_seconds": 110,
+        "filament_mm": 133.16,
+        "filament_g": 0.4,
+        "layer_height_mm": 0.3,
+        "nozzle_mm": 0.4,
+        "material": "PLA",
+        "printer_model": "MK4S",
+        "print_profile": "0.20mm SPEED @MK4S 0.4",
+        "printer_profile": "Original Prusa MK4S 0.4 nozzle",
+        "filament_profile": "Prusament PLA @MK4S",
+        "filaments": [
+          {
+            "index": 0,
+            "used": true,
+            "material": "PLA",
+            "nozzle_mm": 0.4,
+            "high_flow": false,
+            "abrasive": false,
+            "nozzle_temp_c": 225,
+            "first_layer_nozzle_temp_c": 230,
+            "bed_temp_c": 60,
+            "first_layer_bed_temp_c": 60,
+            "filament_g": 0.4,
+            "filament_mm": 133.16,
+            "colour": "#FF8000"
+          }
+        ],
+        "max_layer_z_mm": 9.9,
+        "bounds": {
+          "min_x_mm": 120,
+          "min_y_mm": 100,
+          "max_x_mm": 130,
+          "max_y_mm": 110
+        },
+        "bed": {
+          "width_mm": 250,
+          "depth_mm": 210,
+          "height_mm": 220
+        },
+        "checks": {
+          "printer_model": "MK4S",
+          "nozzles": [
+            {
+              "index": 0,
+              "diameter_mm": 0.4,
+              "hardened": false,
+              "high_flow": false
+            }
+          ],
+          "gcode_level": 2,
+          "features": [
+            "Input shaper"
+          ],
+          "firmware": "6.5.3+12780"
+        },
+        "objects": [
+          {
+            "id": 0,
+            "name": "cube10.stl",
+            "outline": [
+              {
+                "x": 130,
+                "y": 110
+              },
+              {
+                "x": 120,
+                "y": 110
+              },
+              {
+                "x": 120,
+                "y": 100
+              },
+              {
+                "x": 130,
+                "y": 100
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

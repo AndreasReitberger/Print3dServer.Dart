@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/storages/local/files"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "name": "cube10.bgcode",
+          "path": "cube10.bgcode",
+          "folder": false,
+          "size": 12526,
+          "modified": "2026-12-17T11:45:48Z",
+          "sha256": "518e3a1233aeefe0a61525b6421f3f1b7b345061212c89cd70dce3be2903a9e1"
+        },
+        {
+          "name": "parts",
+          "path": "parts",
+          "folder": true,
+          "size": 4096,
+          "modified": "2026-12-17T11:45:48Z",
+          "entries": 3
+        }
+      ]
+    }
+  }
+}
