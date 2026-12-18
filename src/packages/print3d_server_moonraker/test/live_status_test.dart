@@ -156,6 +156,100 @@ void main() {
     await statuses.cancel(immediate: true);
   });
 
+  group('watchKlipper', () {
+    test('subscribes to toolhead, factors and fans and merges them', () async {
+      final statuses = StreamQueue(client().watchKlipper());
+      final socket = await _connect(
+        server,
+        statuses,
+        objects: [
+          'webhooks',
+          'print_stats',
+          'toolhead',
+          'gcode_move',
+          'extruder',
+          'heater_bed',
+          'fan',
+          'fan_generic exhaust',
+          'filament_switch_sensor runout',
+        ],
+      );
+      final subscribe = socket.sentJson.last! as Map<String, dynamic>;
+      expect(subscribe['method'], 'printer.objects.subscribe');
+      expect(
+        ((subscribe['params'] as Map<String, dynamic>)['objects']
+                as Map<String, dynamic>)
+            .keys,
+        containsAll([
+          'webhooks',
+          'toolhead',
+          'gcode_move',
+          'fan_generic exhaust',
+          'filament_switch_sensor runout',
+        ]),
+      );
+
+      socket.push(
+        subscribeResult(socket, {
+          'webhooks': {'state': 'ready'},
+          'print_stats': {'state': 'standby'},
+          'toolhead': {
+            'homed_axes': 'xy',
+            'position': [10.0, 20.0, 5.0, 0.0],
+            'axis_minimum': [0.0, 0.0, -2.0, 0.0],
+            'axis_maximum': [250.0, 250.0, 230.0, 0.0],
+          },
+          'gcode_move': {'speed_factor': 1.0, 'extrude_factor': 0.95},
+          'fan_generic exhaust': {'speed': 0.5},
+        }),
+      );
+      final first = await statuses.next;
+      expect(first.klippyState, 'ready');
+      expect(first.toolhead!.isHomed('xy'), isTrue);
+      expect(first.toolhead!.isHomed('xyz'), isFalse);
+      expect(first.toolhead!.position, [10.0, 20.0, 5.0, 0.0]);
+      expect(first.extrudeFactor, 0.95);
+      expect(first.fans.single.object, 'fan_generic exhaust');
+
+      socket.push(
+        update({
+          'toolhead': {
+            'homed_axes': 'xyz',
+            'position': [10.0, 20.0, 15.0, 0.0],
+          },
+        }),
+      );
+      final second = await statuses.next;
+      expect(second.toolhead!.homedAxes, 'xyz');
+      expect(second.toolhead!.position![2], 15.0);
+      expect(second.toolhead!.axisMaximum, [
+        250.0,
+        250.0,
+        230.0,
+        0.0,
+      ], reason: 'unchanged fields stay');
+      await statuses.cancel(immediate: true);
+      expect(socket.isClosed, isTrue);
+    });
+
+    test('reports the Klippy state while Klipper is not ready', () async {
+      final statuses = StreamQueue(client().watchKlipper());
+      final socket = await _connect(server, statuses);
+      socket.push(
+        subscribeResult(socket, {
+          'webhooks': {'state': 'ready'},
+        }),
+      );
+      expect((await statuses.next).klippyState, 'ready');
+
+      socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_shutdown'});
+      final shutdown = await statuses.next;
+      expect(shutdown.klippyState, 'shutdown');
+      expect(shutdown.toolhead, isNull);
+      await statuses.cancel(immediate: true);
+    });
+  });
+
   test('identifies with the API key', () async {
     final moonraker = client(
       const PrintServerCredentials(apiKey: 'fake-api-key'),
@@ -209,8 +303,16 @@ void main() {
 /// identification.
 Future<FakeWebSocketConnection> _connect(
   FakeWebSocketServer server,
-  StreamQueue<Object?> statuses,
-) async {
+  StreamQueue<Object?> statuses, {
+  List<String> objects = const [
+    'webhooks',
+    'print_stats',
+    'display_status',
+    'extruder',
+    'heater_bed',
+    'fan',
+  ],
+}) async {
   final connected = server.onConnection.first;
   unawaited(statuses.peek.then((_) {}, onError: (_) {}));
   final socket = await connected;
@@ -221,14 +323,7 @@ Future<FakeWebSocketConnection> _connect(
     'id': _lastId(socket, 'server.connection.identify'),
   });
   await pumpEventQueue();
-  _answerList(socket, [
-    'webhooks',
-    'print_stats',
-    'display_status',
-    'extruder',
-    'heater_bed',
-    'fan',
-  ]);
+  _answerList(socket, objects);
   await pumpEventQueue();
   return socket;
 }

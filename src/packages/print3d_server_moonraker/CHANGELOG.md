@@ -1,3 +1,10 @@
+## 0.0.20
+
+- `watchKlipper()`: live `KlipperStatus` over a session, subscribed to all
+  objects of `KlipperObjects.subscription()` (toolhead with position and
+  homed axes, speed and flow factor, heaters, sensors, fans, filament
+  sensors). `watch()` shares its implementation and is unchanged.
+
 ## 0.0.19
 
 - Requires `print3d_server_core` 0.0.13.
