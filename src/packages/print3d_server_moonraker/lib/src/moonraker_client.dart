@@ -577,8 +577,59 @@ final class MoonrakerClient implements PrintServerControl {
   /// `offline`; the objects are listed again when it becomes ready. After
   /// a reconnect the status is read again.
   @override
-  Stream<PrinterStatus> watch({String? printerId}) {
-    late final StreamController<PrinterStatus> controller;
+  Stream<PrinterStatus> watch({String? printerId}) => _watchObjects(
+    subscription: (objects) => _statusSubscription(
+      objects?.temperatureObjects ?? _defaultTemperatures,
+    ),
+    map: (status) => status.klippyReady
+        ? MoonrakerParsing.status(status.objects)
+        : PrinterStatus(
+            printerId: moonrakerPrinterId,
+            state: status.klippyState.isFailure
+                ? PrinterState.error
+                : PrinterState.offline,
+            message: status.klippyMessage,
+          ),
+  );
+
+  /// Live Klipper state over a [session] that is open while the stream is
+  /// listened to: like [watch], but subscribes to all objects of
+  /// [KlipperObjects.subscription] (toolhead with position and homed axes,
+  /// speed and flow factor, all heaters, sensors, fans and filament
+  /// sensors) and reports them as [KlipperStatus].
+  ///
+  /// While Klipper is not ready, only [KlipperStatus.klippyState] and
+  /// [KlipperStatus.klippyMessage] are set.
+  Stream<KlipperStatus> watchKlipper() => _watchObjects(
+    subscription: (objects) =>
+        objects?.subscription() ??
+        {
+          for (final o in [
+            ...KlipperObjects.statusObjects,
+            ..._defaultTemperatures,
+          ])
+            o: null,
+        },
+    map: (status) => status.klippyReady
+        ? KlipperStatus.fromObjects(status.objects)
+        : KlipperStatus.fromObjects({
+            'webhooks': {
+              'state': status.klippyState.name,
+              'state_message': ?status.klippyMessage,
+            },
+          }),
+  );
+
+  /// Opens a session while the stream is listened to, lists Klipper's
+  /// objects, subscribes to [subscription] of them (`null` while Klipper
+  /// is not ready) and maps every merged status with [map]. Subscribes
+  /// again when Klipper becomes ready.
+  Stream<T> _watchObjects<T>({
+    required Map<String, List<String>?> Function(KlipperObjects? objects)
+    subscription,
+    required T Function(MoonrakerStatus status) map,
+  }) {
+    late final StreamController<T> controller;
     MoonrakerSession? current;
 
     void fail(Object error, [StackTrace? stackTrace]) {
@@ -586,14 +637,13 @@ final class MoonrakerClient implements PrintServerControl {
     }
 
     Future<void> subscribe(MoonrakerSession session) async {
-      var temperatures = _defaultTemperatures;
+      KlipperObjects? objects;
       try {
         final result = await session.call('printer.objects.list');
-        final objects = _objects = KlipperObjects(
+        objects = _objects = KlipperObjects(
           ((result! as Map<String, dynamic>)['objects'] as List<dynamic>)
               .cast<String>(),
         );
-        temperatures = objects.temperatureObjects;
       } on PrintServerException catch (e) {
         if (e.kind == PrintServerErrorKind.unreachable ||
             e.kind == PrintServerErrorKind.timeout) {
@@ -601,7 +651,7 @@ final class MoonrakerClient implements PrintServerControl {
         }
         // Klipper not ready: listed again on notify_klippy_ready.
       }
-      await session.subscribe(_statusSubscription(temperatures));
+      await session.subscribe(subscription(objects));
     }
 
     Future<void> start() async {
@@ -614,17 +664,7 @@ final class MoonrakerClient implements PrintServerControl {
       session.status.listen(
         (status) {
           if (controller.isClosed) return;
-          controller.add(
-            status.klippyReady
-                ? MoonrakerParsing.status(status.objects)
-                : PrinterStatus(
-                    printerId: moonrakerPrinterId,
-                    state: status.klippyState.isFailure
-                        ? PrinterState.error
-                        : PrinterState.offline,
-                    message: status.klippyMessage,
-                  ),
-          );
+          controller.add(map(status));
         },
         onError: fail,
         onDone: () {
@@ -643,7 +683,7 @@ final class MoonrakerClient implements PrintServerControl {
       }
     }
 
-    controller = StreamController<PrinterStatus>(
+    controller = StreamController<T>(
       onListen: () => unawaited(start()),
       onCancel: () async => await current?.close(),
     );
