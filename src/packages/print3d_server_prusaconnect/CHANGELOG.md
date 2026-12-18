@@ -1,3 +1,21 @@
+## 0.0.3
+
+- `watch()` follows the server's event stream (`/api/v1/events`,
+  server-sent events): telemetry readings update the status, state, presence
+  and job events read the device again. If the stream fails, the error is
+  passed on and the device is polled. `liveEvents: false` always polls;
+  `eventInterval` sets the server's coalescing window.
+- Status reads progress, times, the display dialog and the temperatures
+  from the device's state tree.
+- Printer control (`PrintServerControl`, capabilities `control` and
+  `webcam`): pause, resume and cancel as device commands, `startPrint`
+  sends a server file to the printer's storage and starts it, `upload` and
+  `uploadStream` replace a file in a server storage, `setTemperature`
+  (`nozzle`, `bed`, `chamber`), `sendGcode` (needs a raw G-code grant),
+  `webcams` and `snapshot`. The print fan has no command (`unsupported`).
+  A command the printer refuses ends with `conflict`.
+- `files(printerId:)` sets the printer on the returned files.
+
 ## 0.0.2
 
 - App pairing (OAuth 2.0 device authorization grant, RFC 8628):
