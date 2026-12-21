@@ -1,0 +1,33 @@
+name: repetier_live_tester
+description: "Read-only Windows live tester for Repetier-Server."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+  flutter: ">=3.47.0"
+
+dependencies:
+  fl_chart: ^1.3.2
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  material_ui: ^1.1.0
+  print3d_server_core:
+    path: ../../src/packages/print3d_server_core
+  print3d_server_repetier:
+    path: ../../src/packages/print3d_server_repetier
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+dependency_overrides:
+  print3d_server_core:
+    path: ../../src/packages/print3d_server_core
+
+flutter:
+  uses-material-design: true

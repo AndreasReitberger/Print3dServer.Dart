@@ -1,3 +1,9 @@
+## 0.0.15
+
+- Build webcam URLs from the Repetier server address, printer slug and
+  configured camera position; use `camjpg` for snapshots, `cammjpg` for
+  streams, and the API key query parameter for authentication.
+
 ## 0.0.14
 
 - Requires `print3d_server_core` 0.0.13.

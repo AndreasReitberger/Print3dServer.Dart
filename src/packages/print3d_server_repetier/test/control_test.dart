@@ -33,8 +33,15 @@ void main() {
         'getPrinterConfig' => {
           'webcams': [
             {
+              'pos': 0,
               'dynamicUrl': 'http://{BASEURL}cam',
               'staticUrl': '/printer/cammjpg/mk3?cam=1',
+            },
+            {
+              'pos': 1,
+              'alias': 'Secondary webcam',
+              'dynamicUrl': 'http://127.0.0.1/camera?wcid=12345',
+              'staticUrl': 'http://localhost/camera?wcid=12345',
             },
             {'dynamicUrl': '', 'staticUrl': ''},
           ],
@@ -200,10 +207,32 @@ void main() {
 
   test('reads webcams from the printer config', () async {
     final webcams = await client().webcams(printerId: 'mk3');
-    expect(webcams, hasLength(1));
+    expect(webcams, hasLength(2));
+    expect(webcams.first.name, 'Webcam 1');
     expect(
-      webcams.single.snapshotUri,
-      Uri.parse('http://farm.local:3344/printer/cammjpg/mk3?cam=1'),
+      webcams.first.streamUri,
+      Uri.parse(
+        'http://farm.local:3344/printer/cammjpg/mk3?cam=0&apikey=fake-api-key',
+      ),
+    );
+    expect(
+      webcams.first.snapshotUri,
+      Uri.parse(
+        'http://farm.local:3344/printer/camjpg/mk3?cam=0&apikey=fake-api-key',
+      ),
+    );
+    expect(webcams.last.name, 'Secondary webcam');
+    expect(
+      webcams.last.streamUri,
+      Uri.parse(
+        'http://farm.local:3344/printer/cammjpg/mk3?cam=1&apikey=fake-api-key',
+      ),
+    );
+    expect(
+      webcams.last.snapshotUri,
+      Uri.parse(
+        'http://farm.local:3344/printer/camjpg/mk3?cam=1&apikey=fake-api-key',
+      ),
     );
   });
 }
