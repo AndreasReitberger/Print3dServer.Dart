@@ -115,6 +115,23 @@ void main() {
     expect(() => moonraker.setFan('x SPEED=1\nM112', 1), throwsArgumentError);
   });
 
+  test('enables and disables filament sensors', () async {
+    final moonraker = client();
+    await moonraker.setFilamentSensor(
+      'filament_switch_sensor runout',
+      enabled: false,
+    );
+    await moonraker.setFilamentSensor('motion', enabled: true);
+    expect(scripts(), [
+      'SET_FILAMENT_SENSOR SENSOR=runout ENABLE=0',
+      'SET_FILAMENT_SENSOR SENSOR=motion ENABLE=1',
+    ]);
+    expect(
+      () => moonraker.setFilamentSensor('x ENABLE=1\nM112', enabled: true),
+      throwsArgumentError,
+    );
+  });
+
   test('lists macros with their descriptions', () async {
     answers = {
       '/printer/objects/list': {

@@ -1292,6 +1292,17 @@ final class MoonrakerClient implements PrintServerControl {
     );
   }
 
+  /// Enables or disables the filament sensor [sensor] (for example
+  /// `filament_switch_sensor runout` or `runout`) with
+  /// `SET_FILAMENT_SENSOR`. A disabled sensor no longer pauses a print
+  /// when it runs out.
+  Future<void> setFilamentSensor(String sensor, {required bool enabled}) {
+    final name = gcodeWord(sensor.trim().split(' ').last, 'sensor');
+    return sendGcode(
+      'SET_FILAMENT_SENSOR SENSOR=$name ENABLE=${enabled ? 1 : 0}',
+    );
+  }
+
   /// The G-code macros of Klipper with their descriptions
   /// (`printer/objects/list` and `printer/gcode/help`).
   Future<List<KlipperMacro>> macros() async {

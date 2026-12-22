@@ -1,3 +1,9 @@
+## 0.0.21
+
+- `KlipperHeater.canExtrude` (`can_extrude` of extruders) and
+  `KlipperHeaterLimits.minExtrude` (`min_extrude_temp`).
+- `setFilamentSensor(sensor, enabled:)` with `SET_FILAMENT_SENSOR`.
+
 ## 0.0.20
 
 - `watchKlipper()`: live `KlipperStatus` over a session, subscribed to all

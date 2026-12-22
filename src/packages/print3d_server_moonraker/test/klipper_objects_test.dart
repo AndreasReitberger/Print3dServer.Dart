@@ -103,7 +103,12 @@ void main() {
         'max_velocity': 300,
         'max_accel': 5000,
       },
-      'extruder': {'temperature': 239.6, 'target': 240.0, 'power': 0.52},
+      'extruder': {
+        'temperature': 239.6,
+        'target': 240.0,
+        'power': 0.52,
+        'can_extrude': true,
+      },
       'heater_bed': {'temperature': 99.8, 'target': 100.0, 'power': 0.31},
       'heater_generic chamber': {'temperature': 41.0, 'target': 45.0},
       'temperature_fan exhaust': {
@@ -168,6 +173,8 @@ void main() {
       expect(chamber.temperature, 41.0);
       expect(chamber.target, 45.0);
       expect(status.heaters.first.power, 0.52);
+      expect(status.heaters.first.canExtrude, isTrue);
+      expect(chamber.canExtrude, isNull, reason: 'only extruders');
 
       final [sensor] = status.temperatureSensors;
       expect(sensor.name, 'raspberry_pi');
@@ -238,9 +245,17 @@ void main() {
           'status': {
             'configfile': {
               'settings': {
-                'extruder': {'min_temp': 0, 'max_temp': 280.0},
+                'extruder': {
+                  'min_temp': 0,
+                  'max_temp': 280.0,
+                  'min_extrude_temp': 190,
+                },
                 'extruder1': {'min_temp': 5, 'max_temp': 250},
-                'heater_bed': {'min_temp': 0, 'max_temp': 120},
+                'heater_bed': {
+                  'min_temp': 0,
+                  'max_temp': 120,
+                  'min_extrude_temp': 170,
+                },
                 'heater_generic chamber': {'min_temp': 0, 'max_temp': 70},
                 'temperature_fan mcu': {'min_temp': 0, 'max_temp': 90},
                 'temperature_sensor raspberry_pi': {
@@ -275,6 +290,9 @@ void main() {
       expect(extruder1.accepts(3), isFalse);
       expect(extruder1.accepts(250), isTrue);
       expect(extruder1.accepts(251), isFalse);
+      expect(limits['extruder']!.minExtrude, 190);
+      expect(extruder1.minExtrude, isNull, reason: 'not configured');
+      expect(limits['heater_bed']!.minExtrude, isNull, reason: 'no extruder');
     });
 
     test('heater limits are empty without settings', () async {
