@@ -156,6 +156,7 @@ final class KlipperHeater {
     this.temperature,
     this.target,
     this.power,
+    this.canExtrude,
   });
 
   /// Klipper object name, for example `heater_generic chamber`.
@@ -172,6 +173,10 @@ final class KlipperHeater {
 
   /// Heater duty cycle from 0 to 1 (fan speed for temperature fans).
   final double? power;
+
+  /// Whether the extruder is hot enough to extrude (`can_extrude`, at or
+  /// above `min_extrude_temp`); `null` for other heaters.
+  final bool? canExtrude;
 
   /// Name a user sees.
   String get name => KlipperObjects.displayName(object);
@@ -325,6 +330,9 @@ final class KlipperStatus {
             temperature: _double(value['temperature']),
             target: _double(value['target']),
             power: _double(value['power'] ?? value['speed']),
+            canExtrude: kind == KlipperHeaterKind.extruder
+                ? value['can_extrude'] as bool?
+                : null,
           ),
         );
       }
@@ -499,7 +507,7 @@ final class KlipperStatus {
 /// always accepted.
 final class KlipperHeaterLimits {
   /// Creates limits from `min_temp` and `max_temp`.
-  const new({required this.min, required this.max});
+  const new({required this.min, required this.max, this.minExtrude});
 
   /// Reads `configfile.settings`: every section with `min_temp` and
   /// `max_temp` whose name is a heater (`extruder*`, `heater_bed`,
@@ -519,9 +527,13 @@ final class KlipperHeaterLimits {
       final min = value['min_temp'];
       final max = value['max_temp'];
       if (!heater || min is! num || max is! num || max < min) continue;
+      final minExtrude = value['min_extrude_temp'];
       limits[key] = KlipperHeaterLimits(
         min: min.toDouble(),
         max: max.toDouble(),
+        minExtrude: KlipperObjects._extruder.hasMatch(type) && minExtrude is num
+            ? minExtrude.toDouble()
+            : null,
       );
     }
     return Map.unmodifiable(limits);
@@ -533,10 +545,14 @@ final class KlipperHeaterLimits {
   /// Highest target (`max_temp`).
   final double max;
 
+  /// Lowest temperature at which the extruder may move filament
+  /// (`min_extrude_temp`); `null` for other heaters.
+  final double? minExtrude;
+
   /// Whether Klipper accepts [target]: 0 (off) or within [min] and [max].
   bool accepts(double target) =>
       target == 0 || (target >= min && target <= max);
 
   @override
-  String toString() => 'KlipperHeaterLimits($min, $max)';
+  String toString() => 'KlipperHeaterLimits($min, $max, $minExtrude)';
 }
