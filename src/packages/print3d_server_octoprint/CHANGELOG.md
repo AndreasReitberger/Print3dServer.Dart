@@ -1,3 +1,8 @@
+## 0.0.10
+
+- `download` uses the transfer for large files of `ar_rest_api_client`, so
+  the size limit for normal responses (0.0.11) does not apply to G-code.
+
 ## 0.0.9
 
 - Requires `print3d_server_core` 0.0.13.
