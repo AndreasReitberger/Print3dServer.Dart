@@ -174,7 +174,7 @@ void main() {
     expect(webcams.single.name, 'Bed cam');
     expect(
       webcams.single.streamUri,
-      Uri.parse('http://printer.local:7125/webcam/?action=stream'),
+      Uri.parse('http://printer.local/webcam/?action=stream'),
     );
     expect(requests.single.url.path, '/server/webcams/list');
   });
