@@ -1,7 +1,13 @@
-## 0.0.15
+## 0.0.16
 
 - Uploads may take up to 30 minutes instead of the request timeout, so large
   files on slow networks no longer fail.
+
+## 0.0.15
+
+- Build webcam URLs from the Repetier server address, printer slug and
+  configured camera position; use `camjpg` for snapshots, `cammjpg` for
+  streams, and the API key query parameter for authentication.
 
 ## 0.0.14
 

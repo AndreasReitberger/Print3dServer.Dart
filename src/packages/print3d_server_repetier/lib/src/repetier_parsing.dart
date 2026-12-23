@@ -259,22 +259,57 @@ abstract final class RepetierParsing {
 
   /// Webcams of `getPrinterConfig` (`webcams` list of newer versions, or
   /// the single `webcam` object).
-  static List<Webcam> webcams(Object? config, Uri base) {
+  ///
+  /// Repetier serves the streams itself; the configured camera source URLs
+  /// are not the client-facing webcam endpoints. Construct those endpoints
+  /// from the server address, printer slug and camera position.
+  static List<Webcam> webcams(
+    Object? config,
+    Uri base,
+    String slug, {
+    String? apiKey,
+  }) {
     if (config is! Map<String, dynamic>) return const [];
-    final list = config['webcams'] is List
-        ? (config['webcams'] as List).whereType<Map<String, dynamic>>()
-        : [?config['webcam'] as Map<String, dynamic>?];
-    var i = 0;
+    final cameras = config['webcams'] is List
+        ? config['webcams'] as List
+        : [config['webcam']];
+    Uri webcamUri(String endpoint, int camIndex) {
+      return base.replace(
+        path: '/printer/$endpoint/${Uri.encodeComponent(slug)}',
+        queryParameters: {
+          'cam': '$camIndex',
+          if (apiKey != null && apiKey.isNotEmpty) 'apikey': apiKey,
+        },
+      );
+    }
+
     return [
-      for (final cam in list)
-        if (resolveWebcamUri(base, cam['dynamicUrl']) != null ||
-            resolveWebcamUri(base, cam['staticUrl']) != null)
-          Webcam(
-            name: 'Webcam ${++i}',
-            streamUri: resolveWebcamUri(base, cam['dynamicUrl']),
-            snapshotUri: resolveWebcamUri(base, cam['staticUrl']),
-          ),
+      for (var index = 0; index < cameras.length; index++)
+        if (cameras[index] case final Map<String, dynamic> cam)
+          if (_hasWebcamUrl(cam['dynamicUrl']) ||
+              _hasWebcamUrl(cam['staticUrl']))
+            Webcam(
+              name: switch (cam['alias']) {
+                final String alias when alias.isNotEmpty => alias,
+                _ => 'Webcam ${index + 1}',
+              },
+              streamUri: _hasWebcamUrl(cam['dynamicUrl'])
+                  ? webcamUri('cammjpg', _cameraIndex(cam, index))
+                  : null,
+              snapshotUri: _hasWebcamUrl(cam['staticUrl'])
+                  ? webcamUri('camjpg', _cameraIndex(cam, index))
+                  : null,
+            ),
     ];
+  }
+
+  static bool _hasWebcamUrl(Object? value) =>
+      value is String && value.trim().isNotEmpty;
+
+  static int _cameraIndex(Map<String, dynamic> camera, int fallback) {
+    final position = camera['pos'];
+    if (position is num && position.toInt() >= 0) return position.toInt();
+    return fallback;
   }
 
   /// Events after which `watch` asks for the printer list again.

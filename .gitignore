@@ -27,3 +27,6 @@ doc/api/
 
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# Keep the standalone Flutter tester's resolved application dependencies.
+!apps/repetier_live_tester/pubspec.lock

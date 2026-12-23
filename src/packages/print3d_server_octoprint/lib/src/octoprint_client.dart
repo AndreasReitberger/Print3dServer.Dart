@@ -119,7 +119,7 @@ final class OctoPrintClient implements PrintServerControl {
 
   @override
   Future<Uint8List> download(RemoteFile file) => guardRest(() async {
-    final response = await _rest.get('downloads/files/${_location(file)}');
+    final response = await _rest.download('downloads/files/${_location(file)}');
     return response.ensureSuccess().bodyBytes;
   });
 
