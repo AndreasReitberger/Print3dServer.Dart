@@ -38,6 +38,8 @@ final class MoonrakerClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
+  /// [liveCheckInterval] is how long the live status may stay silent
+  /// before the server is asked whether it is still there.
   factory(
     ServerConnection connection,
     PrintServerCredentials credentials, {
@@ -46,6 +48,7 @@ final class MoonrakerClient implements PrintServerControl {
     RetryPolicy? retry,
     void Function(AuthTokens? tokens)? onTokensChanged,
     RestWebSocketConnector? webSocketConnector,
+    Duration liveCheckInterval = const Duration(seconds: 5),
   }) {
     RestApiClient build(RestAuth? auth) => RestApiClient(
       baseUri: connection.baseUri,
@@ -63,6 +66,7 @@ final class MoonrakerClient implements PrintServerControl {
           connection,
           build(ApiKeyAuth.header(apiKey, name: 'X-Api-Key')),
           webSocketConnector,
+          liveCheckInterval,
           apiKey: apiKey,
         );
       case PrintServerAuthKind.login:
@@ -87,17 +91,24 @@ final class MoonrakerClient implements PrintServerControl {
           connection,
           build(auth),
           webSocketConnector,
+          liveCheckInterval,
           session: session,
         );
       case _:
-        return MoonrakerClient._(connection, build(null), webSocketConnector);
+        return MoonrakerClient._(
+          connection,
+          build(null),
+          webSocketConnector,
+          liveCheckInterval,
+        );
     }
   }
 
   new _(
     this.connection,
     this._rest,
-    this._connector, {
+    this._connector,
+    this._liveCheckInterval, {
     this._session,
     this._apiKey,
   });
@@ -121,6 +132,7 @@ final class MoonrakerClient implements PrintServerControl {
   final RestApiClient _rest;
   final RestApiClient? _session;
   final RestWebSocketConnector? _connector;
+  final Duration _liveCheckInterval;
   final String? _apiKey;
   var _closed = false;
 
@@ -576,6 +588,11 @@ final class MoonrakerClient implements PrintServerControl {
   /// changes. While Klipper is not connected the stream reports
   /// `offline`; the objects are listed again when it becomes ready. After
   /// a reconnect the status is read again.
+  ///
+  /// A lost connection is reported as `unreachable` error; the stream goes
+  /// on with a fresh status once the session is connected again. When the
+  /// server disappears without closing the connection (power cut, network
+  /// gone), the stream reports the same error and ends.
   @override
   Stream<PrinterStatus> watch({String? printerId}) => _watchObjects(
     subscription: (objects) => _statusSubscription(
@@ -631,6 +648,9 @@ final class MoonrakerClient implements PrintServerControl {
   }) {
     late final StreamController<T> controller;
     MoonrakerSession? current;
+    Timer? liveCheck;
+    var heard = true;
+    var checking = false;
 
     void fail(Object error, [StackTrace? stackTrace]) {
       if (!controller.isClosed) controller.addError(error, stackTrace);
@@ -654,9 +674,41 @@ final class MoonrakerClient implements PrintServerControl {
       await session.subscribe(subscription(objects));
     }
 
+    // A connection that broke without being closed looks open forever, so a
+    // silent server is asked for a sign of life.
+    Future<void> check(MoonrakerSession session) async {
+      if (checking || !session.isReady) return;
+      if (heard) {
+        heard = false;
+        return;
+      }
+      checking = true;
+      try {
+        await session.call('server.info').timeout(_liveCheckInterval * 2);
+      } on TimeoutException {
+        if (heard || !session.isReady || controller.isClosed) return;
+        liveCheck?.cancel();
+        fail(_lostError());
+        unawaited(controller.close());
+        await session.close();
+      } on PrintServerException {
+        // Any answer will do; a lost connection is reported by its state.
+      } finally {
+        checking = false;
+      }
+    }
+
     Future<void> start() async {
       final session = current = this.session();
+      session.states.listen((state) {
+        if (state == MoonrakerSessionState.reconnecting) fail(_lostError());
+      });
+      liveCheck = Timer.periodic(
+        _liveCheckInterval,
+        (_) => unawaited(check(session)),
+      );
       session.notifications.listen((notification) {
+        heard = true;
         if (notification.method == 'notify_klippy_ready' && session.isReady) {
           unawaited(subscribe(session).then((_) {}, onError: (_) {}));
         }
@@ -668,6 +720,7 @@ final class MoonrakerClient implements PrintServerControl {
         },
         onError: fail,
         onDone: () {
+          liveCheck?.cancel();
           if (!controller.isClosed) unawaited(controller.close());
         },
       );
@@ -685,10 +738,18 @@ final class MoonrakerClient implements PrintServerControl {
 
     controller = StreamController<T>(
       onListen: () => unawaited(start()),
-      onCancel: () async => await current?.close(),
+      onCancel: () async {
+        liveCheck?.cancel();
+        await current?.close();
+      },
     );
     return controller.stream;
   }
+
+  static PrintServerException _lostError() => const PrintServerException(
+    PrintServerErrorKind.unreachable,
+    message: 'Moonraker connection lost',
+  );
 
   Future<void> _post(
     String path, [

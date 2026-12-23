@@ -1,3 +1,11 @@
+## 0.0.24
+
+- `watch()` and `watchKlipper()` report a lost connection as `unreachable`
+  error and go on with a fresh status after reconnecting.
+- A silent server is asked for a sign of life (`liveCheckInterval`, 5
+  seconds). Without an answer both streams report `unreachable` and end,
+  for example after a power cut.
+
 ## 0.0.23
 
 - Uploads may take up to 30 minutes instead of the request timeout, so large
