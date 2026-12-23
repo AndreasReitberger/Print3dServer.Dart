@@ -1,3 +1,9 @@
+## 0.0.25
+
+- Relative webcam addresses (`/webcam/?action=stream`, the default of
+  MainsailOS and FluiddPi) of a server with Moonraker's port 7125 or 7130
+  point to the web server on the default port, not to Moonraker.
+
 ## 0.0.24
 
 - `watch()` and `watchKlipper()` report a lost connection as `unreachable`

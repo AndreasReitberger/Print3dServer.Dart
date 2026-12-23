@@ -179,14 +179,25 @@ abstract final class MoonrakerParsing {
       if (cam['enabled'] != false) webcam(cam, base),
   ];
 
+  /// What relative webcam addresses such as `/webcam/?action=stream` refer
+  /// to: the web server with Mainsail or Fluidd, not Moonraker itself. For
+  /// Moonraker's own ports (7125, 7130 with TLS) that is the default port
+  /// of the same host; behind a reverse proxy it is [base].
+  static Uri webcamBase(Uri base) => switch ((base.scheme, base.port)) {
+    ('http', 7125) => base.replace(port: 80),
+    ('https', 7130) => base.replace(port: 443),
+    _ => base,
+  };
+
   /// A webcam entry of Moonraker (`server/webcams/item` and the list).
   static Webcam webcam(Map<String, dynamic> cam, Uri base) {
+    final webBase = webcamBase(base);
     final rotation = (cam['rotation'] as num?)?.toInt() ?? 0;
     return Webcam(
       name: cam['name'] as String? ?? 'Webcam',
       id: cam['uid'] as String?,
-      streamUri: resolveWebcamUri(base, cam['stream_url']),
-      snapshotUri: resolveWebcamUri(base, cam['snapshot_url']),
+      streamUri: resolveWebcamUri(webBase, cam['stream_url']),
+      snapshotUri: resolveWebcamUri(webBase, cam['snapshot_url']),
       service: webcamService(cam['service'] as String?),
       rotation: const {0, 90, 180, 270}.contains(rotation) ? rotation : 0,
       flipHorizontal: cam['flip_horizontal'] == true,

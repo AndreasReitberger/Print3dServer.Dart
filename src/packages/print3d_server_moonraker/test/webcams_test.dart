@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:print3d_server_core/print3d_server_core.dart';
 import 'package:print3d_server_moonraker/print3d_server_moonraker.dart';
+import 'package:print3d_server_moonraker/src/moonraker_parsing.dart';
 import 'package:test/test.dart';
 
 /// Webcam entry shaped after the Moonraker documentation
@@ -70,10 +71,10 @@ void main() {
     expect(cam.id, '341778f9-387f-455b-8b69-ff68442d41d9');
     expect(cam.service, WebcamService.webrtcCameraStreamer);
     expect(cam.service.isWebrtc, isTrue);
-    expect(cam.streamUri, Uri.parse('http://printer.local:7125/webcam/webrtc'));
+    expect(cam.streamUri, Uri.parse('http://printer.local/webcam/webrtc'));
     expect(
       cam.snapshotUri,
-      Uri.parse('http://printer.local:7125/webcam/?action=snapshot'),
+      Uri.parse('http://printer.local/webcam/?action=snapshot'),
     );
     expect(cam.rotation, 90);
     expect(cam.flipHorizontal, isTrue);
@@ -125,6 +126,31 @@ void main() {
     expect(old.flipHorizontal, isFalse);
     expect(old.targetFps, isNull);
     expect(old.aspectRatio, isNull);
+  });
+
+  test('relative addresses refer to the web server, not to Moonraker', () {
+    String stream(String base, String address) => MoonrakerParsing.webcam({
+      'stream_url': address,
+    }, Uri.parse(base)).streamUri.toString();
+    const relative = '/webcam/?action=stream';
+
+    expect(
+      stream('http://printer.local:7125', relative),
+      'http://printer.local/webcam/?action=stream',
+    );
+    expect(
+      stream('https://printer.local:7130', relative),
+      'https://printer.local/webcam/?action=stream',
+    );
+    // A reverse proxy serves both.
+    expect(
+      stream('https://printer.example:8443', relative),
+      'https://printer.example:8443/webcam/?action=stream',
+    );
+    expect(
+      stream('http://printer.local:7125', 'http://printer.local:8080/?x=1'),
+      'http://printer.local:8080/?x=1',
+    );
   });
 
   test('ignores invalid rotation and aspect ratio', () async {
