@@ -250,6 +250,108 @@ void main() {
     });
   });
 
+  group('lost connection', () {
+    test('is reported, then the status is read again', () async {
+      final statuses = StreamQueue(client().watch());
+      final socket = await _connect(server, statuses);
+      socket.push(
+        subscribeResult(socket, {
+          'print_stats': {'state': 'printing'},
+        }),
+      );
+      expect((await statuses.next).state, PrinterState.printing);
+
+      final reconnected = server.onConnection.first;
+      await socket.drop();
+      await expectLater(
+        statuses.next,
+        throwsA(isPrintServerException(PrintServerErrorKind.unreachable)),
+      );
+
+      final second = await reconnected;
+      await pumpEventQueue();
+      second.push({
+        'jsonrpc': '2.0',
+        'result': {'connection_id': 2},
+        'id': _lastId(second, 'server.connection.identify'),
+      });
+      await pumpEventQueue();
+      second.push(
+        subscribeResult(second, {
+          'print_stats': {'state': 'standby'},
+        }),
+      );
+      expect((await statuses.next).state, PrinterState.idle);
+      await statuses.cancel(immediate: true);
+    });
+
+    MoonrakerClient impatient() => MoonrakerClient(
+      connection,
+      PrintServerCredentials.none,
+      httpClient: noHttp,
+      webSocketConnector: server.connect,
+      liveCheckInterval: const Duration(milliseconds: 40),
+    );
+
+    test('is noticed when the server just stops answering', () async {
+      final statuses = StreamQueue(impatient().watchKlipper());
+      final socket = await _connect(server, statuses);
+      socket.push(
+        subscribeResult(socket, {
+          'webhooks': {'state': 'ready'},
+        }),
+      );
+      expect((await statuses.next).klippyState, 'ready');
+
+      await expectLater(
+        statuses.next,
+        throwsA(isPrintServerException(PrintServerErrorKind.unreachable)),
+      );
+      expect(await statuses.hasNext, isFalse);
+      expect(socket.isClosed, isTrue);
+    });
+
+    test('is not reported while a quiet server answers', () async {
+      final events = <Object?>[];
+      final connected = server.onConnection.first;
+      final subscription = impatient().watch().listen(
+        events.add,
+        onError: events.add,
+      );
+      final socket = await connected;
+      final answered = <Object?>{};
+      final answers = Timer.periodic(const Duration(milliseconds: 5), (_) {
+        for (final message in socket.sentJson) {
+          final {'id': id, 'method': method} = message! as Map<String, dynamic>;
+          if (!answered.add(id)) continue;
+          socket.push({
+            'jsonrpc': '2.0',
+            'id': id,
+            'result': switch (method) {
+              'printer.objects.list' => {
+                'objects': ['print_stats'],
+              },
+              'printer.objects.subscribe' => {
+                'status': {
+                  'print_stats': {'state': 'standby'},
+                },
+              },
+              _ => <String, Object?>{},
+            },
+          });
+        }
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      answers.cancel();
+      expect(
+        socket.sentJson.where((m) => (m! as Map)['method'] == 'server.info'),
+        isNotEmpty,
+      );
+      expect(events, [isA<PrinterStatus>()]);
+      await subscription.cancel();
+    });
+  });
+
   test('identifies with the API key', () async {
     final moonraker = client(
       const PrintServerCredentials(apiKey: 'fake-api-key'),
