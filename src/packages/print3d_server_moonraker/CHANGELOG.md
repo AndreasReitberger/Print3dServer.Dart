@@ -1,3 +1,12 @@
+## 0.0.22
+
+- `fileListChanges(session)`: `notify_filelist_changed` as
+  `MoonrakerFileListChange` (action, root, path, source of moves, size,
+  modified).
+- Update actions `upgrade({name})`, `recover(name, {hard})` and
+  `rollback(name)` with a long request timeout (`updateTimeout`), and
+  `updateResponses(session)` for `notify_update_response` progress.
+
 ## 0.0.21
 
 - `KlipperHeater.canExtrude` (`can_extrude` of extruders) and
