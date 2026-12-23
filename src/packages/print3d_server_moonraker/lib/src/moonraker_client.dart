@@ -690,10 +690,15 @@ final class MoonrakerClient implements PrintServerControl {
     return controller.stream;
   }
 
-  Future<void> _post(String path, [Map<String, Object?>? body]) async {
+  Future<void> _post(
+    String path, [
+    Map<String, Object?>? body,
+    Duration? timeout,
+  ]) async {
     (await _rest.post(
       path,
       body: body == null ? null : RestBody.json(body),
+      timeout: timeout,
     )).ensureSuccess();
   }
 
@@ -747,6 +752,11 @@ final class MoonrakerClient implements PrintServerControl {
     );
   }
 
+  /// Longest wait for an upload. The connection's timeout covers a whole
+  /// request, which is too short for a large file on a slow network; use
+  /// `cancel` to stop earlier.
+  static const _uploadTimeout = Duration(minutes: 30);
+
   Future<RemoteFile> _upload(
     String path,
     int length,
@@ -765,6 +775,7 @@ final class MoonrakerClient implements PrintServerControl {
         if (folder.isNotEmpty) 'path': folder,
         if (startPrint) 'print': 'true',
       },
+      timeout: _uploadTimeout,
       cancelToken: cancelTokenFor(cancel),
     );
     final json = response.ensureSuccess().json! as Map<String, dynamic>;
@@ -779,9 +790,17 @@ final class MoonrakerClient implements PrintServerControl {
     );
   });
 
+  /// Longest wait for a script. Moonraker answers only after Klipper has
+  /// finished it, and homing can take longer than the connection's timeout.
+  static const _scriptTimeout = Duration(minutes: 1);
+
+  /// Runs [gcode] and completes when Klipper has finished it, or with a
+  /// [PrintServerException] of kind `timeout` after one minute; the script
+  /// then keeps running.
   @override
-  Future<void> sendGcode(String gcode, {String? printerId}) =>
-      guardRest(() => _post('printer/gcode/script', {'script': gcode}));
+  Future<void> sendGcode(String gcode, {String? printerId}) => guardRest(
+    () => _post('printer/gcode/script', {'script': gcode}, _scriptTimeout),
+  );
 
   @override
   Future<void> setTemperature(
