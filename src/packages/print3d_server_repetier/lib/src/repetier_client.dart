@@ -625,10 +625,20 @@ final class RepetierClient implements PrintServerControl {
     });
   }
 
+  /// Webcams for [printerId] (`getPrinterConfig`).
+  ///
+  /// Repetier camera URLs include the API key as a query parameter. Treat
+  /// the returned URIs as credentials: do not log or share them.
   @override
   Future<List<Webcam>> webcams({String? printerId}) => guardRest(() async {
-    final config = await _action(await _slug(printerId), 'getPrinterConfig');
-    return RepetierParsing.webcams(config, connection.baseUri);
+    final slug = await _slug(printerId);
+    final config = await _action(slug, 'getPrinterConfig');
+    return RepetierParsing.webcams(
+      config,
+      connection.baseUri,
+      slug,
+      apiKey: _apiKey,
+    );
   });
 
   /// Downloads the G-code of [file] (`printer/model/<slug>?a=download`).

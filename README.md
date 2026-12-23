@@ -103,6 +103,65 @@ To record fixtures from your own server:
 2. Call `writeTo('test/fixtures/<server>/<version>')`. The recorder replaces the host with `printer.local` and removes API keys, tokens, passwords and cookies.
 3. Review every file before committing: replace serial numbers, user names, real file names and IP addresses in the bodies, and shorten long lists. Never commit real API keys, tokens or host names.
 
+### Repetier live tests
+
+The opt-in test `src/packages/print3d_server_repetier/test/live_server_test.dart`
+uses the local process environment for `REPETIER_LIVE_URL` and
+`REPETIER_LIVE_API_KEY`. It exercises read-only requests only; an HTTP
+allowlist also blocks printer-control, file-management, and other mutating
+requests. It downloads only a listed G-code file of at most 1 MiB, and does
+not download history reports or read the unbounded console log. It checks at
+most three file metadata entries on the first printer to keep requests
+bounded. Live status works over HTTPS or, with the HTTP opt-in below, over
+unencrypted WebSockets. Repetier puts the API key in the WebSocket URL, so
+HTTP mode can expose it to network observers and URL logs.
+
+On Windows, run this from the repository root in PowerShell. The API key is
+entered through a masked secure prompt, not included in the command or shell
+history, and the temporary environment variables are cleared afterward:
+
+```powershell
+$env:REPETIER_LIVE_URL = Read-Host "Repetier URL (https://server:3344)"
+$secret = Read-Host "Repetier API key" -AsSecureString
+$secretPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+try {
+  $env:REPETIER_LIVE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($secretPtr)
+} finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($secretPtr)
+  $secret.Dispose()
+}
+try {
+  Push-Location src\packages\print3d_server_repetier
+  dart test test\live_server_test.dart
+} finally {
+  Pop-Location
+  [Environment]::SetEnvironmentVariable("REPETIER_LIVE_URL", $null, "Process")
+  [Environment]::SetEnvironmentVariable("REPETIER_LIVE_API_KEY", $null, "Process")
+  [Environment]::SetEnvironmentVariable("REPETIER_LIVE_ALLOW_HTTP", $null, "Process")
+}
+```
+
+Use an API key limited to read-only access if the server supports that. HTTPS
+is required by default. For a trusted local network only, REST and live status
+tests may be allowed over HTTP by setting `$env:REPETIER_LIVE_ALLOW_HTTP = "1"`
+before running the test. This also sends the WebSocket API key in a `ws://`
+URL; network observers and server/proxy logs may capture it. Do not enable
+this on an untrusted network. The key exists in this PowerShell process
+environment while the test runs, so only run it on a trusted machine.
+
+### Windows Repetier tester app
+
+The first provider-specific desktop tester is
+[`apps/repetier_live_tester`](apps/repetier_live_tester). It exercises
+Repetier printers and per-printer WebSocket status/progress, webcams, files
+and metadata, history, queues, and other read-only server data. Webcam URLs
+are constructed from the configured server, selected printer, and camera
+index. The URL is
+remembered in app preferences; the API key can be stored in Windows-protected
+secure storage. The app deliberately has no printer-control actions. See the
+[app README](apps/repetier_live_tester/README.md) for run instructions and
+HTTP/WebSocket security notes.
+
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
