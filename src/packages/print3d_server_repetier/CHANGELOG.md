@@ -1,3 +1,8 @@
+## 0.0.15
+
+- Uploads may take up to 30 minutes instead of the request timeout, so large
+  files on slow networks no longer fail.
+
 ## 0.0.14
 
 - Requires `print3d_server_core` 0.0.13.

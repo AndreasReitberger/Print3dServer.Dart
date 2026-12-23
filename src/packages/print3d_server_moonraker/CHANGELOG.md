@@ -1,3 +1,10 @@
+## 0.0.22
+
+- Uploads may take up to 30 minutes instead of the request timeout, so large
+  files on slow networks no longer fail.
+- `sendGcode` waits up to one minute, because Moonraker answers only after
+  Klipper has finished the script (for example homing).
+
 ## 0.0.21
 
 - `KlipperHeater.canExtrude` (`can_extrude` of extruders) and

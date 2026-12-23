@@ -451,6 +451,11 @@ final class RepetierClient implements PrintServerControl {
     );
   }
 
+  /// Longest wait for an upload. The connection's timeout covers a whole
+  /// request, which is too short for a large file on a slow network; use
+  /// `cancel` to stop earlier.
+  static const _uploadTimeout = Duration(minutes: 30);
+
   Future<RemoteFile> _upload(
     String path,
     RestFile Function(String name) restFile, {
@@ -470,6 +475,7 @@ final class RepetierClient implements PrintServerControl {
         if (group.isNotEmpty) 'group': group,
       },
       files: [restFile(name)],
+      timeout: _uploadTimeout,
       cancelToken: cancelTokenFor(cancel),
     );
     RepetierParsing.checkError(response.ensureSuccess().json);

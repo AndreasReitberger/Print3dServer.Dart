@@ -326,6 +326,11 @@ final class PrusaLinkClient implements PrintServerControl {
     );
   }
 
+  /// Longest wait for an upload. The connection's timeout covers a whole
+  /// request, which is too short for a large file on a slow network; use
+  /// `cancel` to stop earlier.
+  static const _uploadTimeout = Duration(minutes: 30);
+
   Future<RemoteFile> _upload(
     String path,
     Future<Uint8List> Function() read, {
@@ -355,6 +360,7 @@ final class PrusaLinkClient implements PrintServerControl {
         'print-after-upload': startPrint ? '?1' : '?0',
         'overwrite': '?1',
       },
+      timeout: _uploadTimeout,
       cancelToken: cancelTokenFor(cancel),
     )).ensureSuccess();
     final name = segments.last;
