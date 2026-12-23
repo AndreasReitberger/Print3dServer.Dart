@@ -128,3 +128,37 @@ final class MoonrakerUpdateStatus {
   List<MoonrakerSoftware> get updatable =>
       software.where((s) => s.hasUpdate).toList();
 }
+
+/// A progress message of a running update (`notify_update_response`).
+final class MoonrakerUpdateResponse {
+  /// Creates a message.
+  const new({
+    required this.application,
+    required this.message,
+    this.processId,
+    this.complete = false,
+  });
+
+  /// Reads the first parameter of the notification.
+  factory fromJson(Map<String, dynamic> json) => MoonrakerUpdateResponse(
+    application: json['application'] as String? ?? '',
+    message: json['message'] as String? ?? '',
+    processId: (json['proc_id'] as num?)?.toInt(),
+    complete: json['complete'] == true,
+  );
+
+  /// The software that is updating.
+  final String application;
+
+  /// Status or output of the update.
+  final String message;
+
+  /// Moonraker's id of this update.
+  final int? processId;
+
+  /// Whether the update finished; the last message of the update.
+  final bool complete;
+
+  @override
+  String toString() => 'MoonrakerUpdateResponse($application, $message)';
+}

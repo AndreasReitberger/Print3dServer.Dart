@@ -105,3 +105,110 @@ String gcodesPath(String path, {bool allowRoot = false}) {
   }
   return trimmed;
 }
+
+/// What changed a file or folder (`notify_filelist_changed`).
+enum MoonrakerFileListAction {
+  /// A file was created, uploaded or copied.
+  createFile,
+
+  /// A folder was created or copied.
+  createDir,
+
+  /// A file was deleted.
+  deleteFile,
+
+  /// A folder was deleted with everything in it.
+  deleteDir,
+
+  /// A file was moved or renamed.
+  moveFile,
+
+  /// A folder was moved or renamed.
+  moveDir,
+
+  /// A file was changed.
+  modifyFile,
+
+  /// The location of a root folder on disk changed.
+  rootUpdate,
+
+  /// An action this package does not know.
+  unknown;
+
+  /// The action of Moonraker's [value].
+  static MoonrakerFileListAction parse(Object? value) => switch (value) {
+    'create_file' => createFile,
+    'create_dir' => createDir,
+    'delete_file' => deleteFile,
+    'delete_dir' => deleteDir,
+    'move_file' => moveFile,
+    'move_dir' => moveDir,
+    'modify_file' => modifyFile,
+    'root_update' => rootUpdate,
+    _ => unknown,
+  };
+}
+
+/// A change of the file list (`notify_filelist_changed`). Moonraker
+/// bundles changes: deleting or moving a folder sends one change for the
+/// folder, none for its content.
+final class MoonrakerFileListChange {
+  /// Creates a change.
+  const new({
+    required this.action,
+    required this.root,
+    required this.path,
+    this.sourceRoot,
+    this.sourcePath,
+    this.size,
+    this.modified,
+  });
+
+  /// Reads the first parameter of the notification.
+  factory fromJson(Map<String, dynamic> json) {
+    final item = json['item'] as Map<String, dynamic>? ?? const {};
+    final source = json['source_item'] as Map<String, dynamic>?;
+    final modified = item['modified'];
+    return MoonrakerFileListChange(
+      action: MoonrakerFileListAction.parse(json['action']),
+      root: item['root'] as String? ?? '',
+      path: item['path'] as String? ?? '',
+      sourceRoot: source?['root'] as String?,
+      sourcePath: source?['path'] as String?,
+      size: (item['size'] as num?)?.toInt(),
+      modified: modified is num
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (modified * 1000).round(),
+              isUtc: true,
+            )
+          : null,
+    );
+  }
+
+  /// What happened.
+  final MoonrakerFileListAction action;
+
+  /// The root of the changed item, e.g. `gcodes`.
+  final String root;
+
+  /// The changed item (the target of a move), relative to [root].
+  final String path;
+
+  /// The root of a moved item before the move.
+  final String? sourceRoot;
+
+  /// A moved item before the move, relative to [sourceRoot].
+  final String? sourcePath;
+
+  /// Size of the item in bytes, if reported.
+  final int? size;
+
+  /// Last change of the item, if reported.
+  final DateTime? modified;
+
+  /// Whether the change touches the `gcodes` root, before or after a move.
+  bool get touchesGcodes => root == 'gcodes' || sourceRoot == 'gcodes';
+
+  @override
+  String toString() => 'MoonrakerFileListChange(${action.name}, $root/$path)';
+}

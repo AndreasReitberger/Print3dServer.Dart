@@ -1057,6 +1057,70 @@ final class MoonrakerClient implements PrintServerControl {
         );
       });
 
+  /// How long [upgrade], [recover] and [rollback] may take: Moonraker
+  /// answers when the update is done.
+  static const updateTimeout = Duration(minutes: 30);
+
+  /// Updates [name] to its latest version, or all software when `null`.
+  /// Moonraker refuses while printing; it restarts the updated services.
+  /// Follow the progress with [updateResponses].
+  Future<void> upgrade({String? name, Duration timeout = updateTimeout}) =>
+      _updateAction('machine/update/upgrade', {
+        if (name != null) 'name': _softwareName(name),
+      }, timeout);
+
+  /// Repairs the repository of [name]: `git reset`, or a new clone when
+  /// [hard].
+  Future<void> recover(
+    String name, {
+    bool hard = false,
+    Duration timeout = updateTimeout,
+  }) => _updateAction('machine/update/recover', {
+    'name': _softwareName(name),
+    'hard': hard,
+  }, timeout);
+
+  /// Goes back to the version of [name] before its last update.
+  Future<void> rollback(String name, {Duration timeout = updateTimeout}) =>
+      _updateAction('machine/update/rollback', {
+        'name': _softwareName(name),
+      }, timeout);
+
+  Future<void> _updateAction(
+    String path,
+    Map<String, Object?> body,
+    Duration timeout,
+  ) => guardRest(() async {
+    (await _rest.post(
+      path,
+      body: RestBody.json(body),
+      timeout: timeout,
+    )).ensureSuccess();
+  });
+
+  static String _softwareName(String name) {
+    if (name.trim().isEmpty) {
+      throw ArgumentError.value(name, 'name', 'must not be empty');
+    }
+    return name.trim();
+  }
+
+  /// Progress messages of running updates (`notify_update_response`) on
+  /// [session].
+  Stream<MoonrakerUpdateResponse> updateResponses(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_update_response',
+      ).map(MoonrakerUpdateResponse.fromJson);
+
+  /// Changes of the file list (`notify_filelist_changed`) on [session], of
+  /// every root; see [MoonrakerFileListChange.touchesGcodes].
+  Stream<MoonrakerFileListChange> fileListChanges(MoonrakerSession session) =>
+      _notifications(
+        session,
+        'notify_filelist_changed',
+      ).map(MoonrakerFileListChange.fromJson);
+
   /// The configured power devices.
   Future<List<MoonrakerPowerDevice>> powerDevices() => guardRest(() async {
     final result = await _result<Map<String, dynamic>>(
