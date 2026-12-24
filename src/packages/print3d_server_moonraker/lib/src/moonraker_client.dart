@@ -39,7 +39,9 @@ final class MoonrakerClient implements PrintServerControl {
   ///
   /// [httpClient], [timeout] and [retry] are for tests and special setups.
   /// [liveCheckInterval] is how long the live status may stay silent
-  /// before the server is asked whether it is still there.
+  /// before the server is asked whether it is still there,
+  /// [klippyCheckInterval] how often it is asked for Klipper's state while
+  /// Klipper is not connected or still starting.
   factory(
     ServerConnection connection,
     PrintServerCredentials credentials, {
@@ -49,6 +51,7 @@ final class MoonrakerClient implements PrintServerControl {
     void Function(AuthTokens? tokens)? onTokensChanged,
     RestWebSocketConnector? webSocketConnector,
     Duration liveCheckInterval = const Duration(seconds: 5),
+    Duration klippyCheckInterval = const Duration(seconds: 2),
   }) {
     RestApiClient build(RestAuth? auth) => RestApiClient(
       baseUri: connection.baseUri,
@@ -67,6 +70,7 @@ final class MoonrakerClient implements PrintServerControl {
           build(ApiKeyAuth.header(apiKey, name: 'X-Api-Key')),
           webSocketConnector,
           liveCheckInterval,
+          klippyCheckInterval,
           apiKey: apiKey,
         );
       case PrintServerAuthKind.login:
@@ -92,6 +96,7 @@ final class MoonrakerClient implements PrintServerControl {
           build(auth),
           webSocketConnector,
           liveCheckInterval,
+          klippyCheckInterval,
           session: session,
         );
       case _:
@@ -100,6 +105,7 @@ final class MoonrakerClient implements PrintServerControl {
           build(null),
           webSocketConnector,
           liveCheckInterval,
+          klippyCheckInterval,
         );
     }
   }
@@ -108,7 +114,8 @@ final class MoonrakerClient implements PrintServerControl {
     this.connection,
     this._rest,
     this._connector,
-    this._liveCheckInterval, {
+    this._liveCheckInterval,
+    this._klippyCheckInterval, {
     this._session,
     this._apiKey,
   });
@@ -133,6 +140,7 @@ final class MoonrakerClient implements PrintServerControl {
   final RestApiClient? _session;
   final RestWebSocketConnector? _connector;
   final Duration _liveCheckInterval;
+  final Duration _klippyCheckInterval;
   final String? _apiKey;
   var _closed = false;
 
@@ -640,7 +648,8 @@ final class MoonrakerClient implements PrintServerControl {
   /// Opens a session while the stream is listened to, lists Klipper's
   /// objects, subscribes to [subscription] of them (`null` while Klipper
   /// is not ready) and maps every merged status with [map]. Subscribes
-  /// again when Klipper becomes ready.
+  /// again when Klipper becomes ready, or stops with an error after a
+  /// restart.
   Stream<T> _watchObjects<T>({
     required Map<String, List<String>?> Function(KlipperObjects? objects)
     subscription,
@@ -649,14 +658,18 @@ final class MoonrakerClient implements PrintServerControl {
     late final StreamController<T> controller;
     MoonrakerSession? current;
     Timer? liveCheck;
+    Timer? klippyCheck;
     var heard = true;
     var checking = false;
+    var checkingKlippy = false;
+    var listings = 0;
 
     void fail(Object error, [StackTrace? stackTrace]) {
       if (!controller.isClosed) controller.addError(error, stackTrace);
     }
 
     Future<void> subscribe(MoonrakerSession session) async {
+      final listing = ++listings;
       KlipperObjects? objects;
       try {
         final result = await session.call('printer.objects.list');
@@ -669,9 +682,33 @@ final class MoonrakerClient implements PrintServerControl {
             e.kind == PrintServerErrorKind.timeout) {
           rethrow;
         }
-        // Klipper not ready: listed again on notify_klippy_ready.
+        // Klipper not ready: listed again when it is.
       }
+      // Klipper has fewer objects before it is ready: an older list must
+      // not replace the subscription of a newer one.
+      if (listing != listings) return;
       await session.subscribe(subscription(objects));
+    }
+
+    // Moonraker announces a restarted Klipper only when it is ready, not
+    // when it stops with an error. So the server is asked until Klipper has
+    // finished starting, one way or the other.
+    Future<void> checkKlippy(MoonrakerSession session) async {
+      if (checkingKlippy || !session.isReady) return;
+      checkingKlippy = true;
+      try {
+        final info = await session.call('server.info');
+        if (klippyCheck != null &&
+            info is Map<String, dynamic> &&
+            info['klippy_connected'] == true &&
+            _isSettled(KlippyState.fromName(info['klippy_state']))) {
+          await subscribe(session);
+        }
+      } on PrintServerException {
+        // Asked again; a lost connection is reported by its state.
+      } finally {
+        checkingKlippy = false;
+      }
     }
 
     // A connection that broke without being closed looks open forever, so a
@@ -716,11 +753,22 @@ final class MoonrakerClient implements PrintServerControl {
       session.status.listen(
         (status) {
           if (controller.isClosed) return;
+          if (_isSettled(status.klippyState)) {
+            klippyCheck?.cancel();
+            klippyCheck = null;
+          } else {
+            klippyCheck ??= Timer.periodic(
+              _klippyCheckInterval,
+              (_) => unawaited(checkKlippy(session)),
+            );
+          }
           controller.add(map(status));
         },
         onError: fail,
         onDone: () {
           liveCheck?.cancel();
+          klippyCheck?.cancel();
+          klippyCheck = null;
           if (!controller.isClosed) unawaited(controller.close());
         },
       );
@@ -740,11 +788,21 @@ final class MoonrakerClient implements PrintServerControl {
       onListen: () => unawaited(start()),
       onCancel: () async {
         liveCheck?.cancel();
+        klippyCheck?.cancel();
+        klippyCheck = null;
         await current?.close();
       },
     );
     return controller.stream;
   }
+
+  /// Whether Klipper has finished starting, successfully or not.
+  static bool _isSettled(KlippyState state) => switch (state) {
+    KlippyState.ready || KlippyState.shutdown || KlippyState.error => true,
+    KlippyState.disconnected ||
+    KlippyState.startup ||
+    KlippyState.unknown => false,
+  };
 
   static PrintServerException _lostError() => const PrintServerException(
     PrintServerErrorKind.unreachable,

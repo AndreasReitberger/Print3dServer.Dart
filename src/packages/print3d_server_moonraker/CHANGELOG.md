@@ -1,3 +1,10 @@
+## 0.0.26
+
+- `watch()` and `watchKlipper()` report Klipper's new state after a restart
+  that ends in an error. Moonraker does not announce it, so the server is
+  asked (`klippyCheckInterval`, 2 seconds) while Klipper is not connected or
+  still starting.
+
 ## 0.0.25
 
 - Relative webcam addresses (`/webcam/?action=stream`, the default of
