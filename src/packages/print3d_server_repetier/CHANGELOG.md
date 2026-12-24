@@ -1,3 +1,9 @@
+## 0.0.17
+
+- `quickCommands()`: the G-code commands configured for a printer in the
+  server's web interface.
+- Webcams report the configured `orientation` as `rotation`.
+
 ## 0.0.16
 
 - Uploads may take up to 30 minutes instead of the request timeout, so large

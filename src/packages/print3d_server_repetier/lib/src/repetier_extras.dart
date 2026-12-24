@@ -119,6 +119,32 @@ final class RepetierScript {
   String toString() => 'RepetierScript($name)';
 }
 
+/// A G-code command configured for a printer in the web interface.
+final class RepetierQuickCommand {
+  /// Creates a command.
+  const new({
+    required this.name,
+    required this.gcode,
+    this.icon,
+    this.whilePrinting = false,
+  });
+
+  /// Name to show.
+  final String name;
+
+  /// G-code, one command per line.
+  final String gcode;
+
+  /// Icon name of the web interface.
+  final String? icon;
+
+  /// Whether the web interface also offers the command during a print.
+  final bool whilePrinting;
+
+  @override
+  String toString() => 'RepetierQuickCommand($name)';
+}
+
 /// A line of the printer communication (`response`).
 final class RepetierConsoleLine {
   /// Creates a console line.

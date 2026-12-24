@@ -299,8 +299,34 @@ abstract final class RepetierParsing {
               snapshotUri: _hasWebcamUrl(cam['staticUrl'])
                   ? webcamUri('camjpg', _cameraIndex(cam, index))
                   : null,
+              rotation: _webcamRotation(cam['orientation']),
             ),
     ];
+  }
+
+  /// The `quickCommands` and `buttonCommands` of `getPrinterConfig` that
+  /// have G-code.
+  static List<RepetierQuickCommand> quickCommands(Object? config) {
+    if (config is! Map<String, dynamic>) return const [];
+    return [
+      for (final key in const ['quickCommands', 'buttonCommands'])
+        if (config[key] case final List<dynamic> commands)
+          for (final command in commands.whereType<Map<String, dynamic>>())
+            if (_text(command, 'command')?.trim() case final gcode?
+                when gcode.isNotEmpty)
+              RepetierQuickCommand(
+                name: _text(command, 'name') ?? gcode.split('\n').first,
+                gcode: gcode,
+                icon: _text(command, 'icon'),
+                whilePrinting: command['visibleWhenPrinting'] == true,
+              ),
+    ];
+  }
+
+  /// Clockwise rotation of a webcam (`orientation` in degrees).
+  static int _webcamRotation(Object? orientation) {
+    final degrees = orientation is num ? orientation.toInt() % 360 : 0;
+    return const {90, 180, 270}.contains(degrees) ? degrees : 0;
   }
 
   static bool _hasWebcamUrl(Object? value) =>

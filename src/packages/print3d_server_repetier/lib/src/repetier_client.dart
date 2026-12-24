@@ -42,7 +42,7 @@ import 'package:print3d_server_repetier/src/repetier_queue.dart';
 ///
 /// Repetier-only extras: [externalCommands], [runExternalCommand],
 /// [webCalls], [executeWebCall], [gpioPins], [script], [runScript],
-/// [setShutdownAfterPrint] and [consoleLog].
+/// [setShutdownAfterPrint], [consoleLog] and [quickCommands].
 final class RepetierClient implements PrintServerControl {
   /// Creates a client for [connection].
   ///
@@ -646,6 +646,17 @@ final class RepetierClient implements PrintServerControl {
       apiKey: _apiKey,
     );
   });
+
+  /// Commands configured for [printerId] in the server's web interface
+  /// (`quickCommands` and `buttonCommands` of `getPrinterConfig`). Buttons
+  /// without G-code are left out. Run one with [sendGcode].
+  Future<List<RepetierQuickCommand>> quickCommands({String? printerId}) =>
+      guardRest(() async {
+        final slug = await _slug(printerId);
+        return RepetierParsing.quickCommands(
+          await _action(slug, 'getPrinterConfig'),
+        );
+      });
 
   /// Downloads the G-code of [file] (`printer/model/<slug>?a=download`).
   @override
