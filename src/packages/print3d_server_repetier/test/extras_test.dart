@@ -44,6 +44,39 @@ void main() {
         ],
   ];
 
+  test('reads the quick commands with G-code', () async {
+    // Buttons as Repetier-Server 2.0.2 sends them for a new printer.
+    answer = {
+      'quickCommands': [
+        {
+          'name': 'Preheat',
+          'icon': 'fire',
+          'command': 'M104 S200\nM140 S60\n',
+          'visibleWhenPrinting': false,
+        },
+        {'name': '', 'command': 'M117 Hi', 'visibleWhenPrinting': true},
+      ],
+      'buttonCommands': [
+        {
+          'name': 'Auto Bed Leveling',
+          'command': '',
+          'editPermission': '',
+          'seePermission': '',
+        },
+        {'name': 'Home', 'command': 'G28'},
+      ],
+    };
+    final commands = await repetier.quickCommands(printerId: 'mk3');
+    expect(commands.map((c) => (c.name, c.gcode, c.icon, c.whilePrinting)), [
+      ('Preheat', 'M104 S200\nM140 S60', 'fire', false),
+      ('M117 Hi', 'M117 Hi', null, true),
+      ('Home', 'G28', null, false),
+    ]);
+
+    answer = <String, Object?>{};
+    expect(await repetier.quickCommands(printerId: 'mk3'), isEmpty);
+  });
+
   test('lists and runs external commands', () async {
     answer = [
       {'confirm': '', 'id': 0, 'name': 'Start webcam streamer'},

@@ -39,6 +39,7 @@ void main() {
             },
             {
               'pos': 1,
+              'orientation': 270,
               'alias': 'Secondary webcam',
               'dynamicUrl': 'http://127.0.0.1/camera?wcid=12345',
               'staticUrl': 'http://localhost/camera?wcid=12345',
@@ -221,6 +222,8 @@ void main() {
         'http://farm.local:3344/printer/camjpg/mk3?cam=0&apikey=fake-api-key',
       ),
     );
+    expect(webcams.first.rotation, 0);
+    expect(webcams.last.rotation, 270);
     expect(webcams.last.name, 'Secondary webcam');
     expect(
       webcams.last.streamUri,
