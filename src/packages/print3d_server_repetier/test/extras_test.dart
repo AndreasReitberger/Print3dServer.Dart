@@ -211,7 +211,7 @@ void main() {
     expect(reply.isCommand, isFalse);
     expect(commands().single, [
       'response',
-      {'start': 2001},
+      {'start': 2001, 'filter': 15},
     ]);
 
     await repetier.consoleLog(filter: 3, printerId: 'mk3');
@@ -219,6 +219,31 @@ void main() {
       'response',
       {'start': 0, 'filter': 3},
     ]);
+  });
+
+  test('reads the console log of Repetier-Server 2.0', () async {
+    // 2.0.2 ignores `start` and prefixes the time.
+    Map<String, Object?> line(int id, String time, String text, int type) => {
+      'id': id,
+      'time': time,
+      'text': text,
+      'type': type,
+    };
+    answer = {
+      'lastid': 27234,
+      'lines': [
+        line(27226, 'Recv:13:05:29.380', 'T:20.00 /0.00 @:0', 2),
+        line(27227, 'Send:13:05:30.160', 'N57 M115', 1),
+        line(27229, 'Recv:13:05:30.168', 'PrinterMode:FFF', 4),
+        line(27234, 'Recv:13:05:30.168', 'ok 57', 2),
+      ],
+      'state': <String, Object?>{},
+    };
+    final log = await repetier.consoleLog(start: 27226, printerId: 'mk3');
+    expect(log.lines.map((l) => l.id), [27227, 27229, 27234]);
+    expect(log.lines.map((l) => l.time), ['13:05:30', '13:05:30', '13:05:30']);
+    expect(log.lines.map((l) => l.isCommand), [true, false, false]);
+    expect(log.lastId, 27234);
   });
 
   test('rejects invalid arguments before any request', () {

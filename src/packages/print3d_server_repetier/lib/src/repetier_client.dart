@@ -918,20 +918,24 @@ final class RepetierClient implements PrintServerControl {
       });
 
   /// Lines of the printer communication after the id [start] (`response`).
-  /// [filter] is the server's bit mask of line types; poll with the
-  /// returned [RepetierConsoleLog.lastId].
+  ///
+  /// [filter] is the server's bit mask of line types: 1 sent commands, 2
+  /// acknowledgements and temperatures, 4 other answers and messages, 8
+  /// received lines. Repetier-Server 2.0 requires it, so it is always sent;
+  /// the default asks for all of them. Poll with the returned
+  /// [RepetierConsoleLog.lastId]. It is 0 if no line matches the filter.
   Future<RepetierConsoleLog> consoleLog({
     int start = 0,
-    int? filter,
+    int filter = 15,
     String? printerId,
   }) {
     RangeError.checkNotNegative(start, 'start');
     return guardRest(() async {
       final json = await _command(await _slug(printerId), 'response', {
         'start': start,
-        'filter': ?filter,
+        'filter': filter,
       });
-      return RepetierParsing.consoleLog(json);
+      return RepetierParsing.consoleLog(json, start: start);
     });
   }
 
