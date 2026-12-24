@@ -250,6 +250,191 @@ void main() {
     });
   });
 
+  group('a restart of Klipper', () {
+    const error = {
+      'webhooks': {'state': 'error', 'state_message': 'Unable to open config'},
+    };
+    const ready = {
+      'webhooks': {'state': 'ready', 'state_message': 'Printer is ready'},
+      'print_stats': {'state': 'standby'},
+      'heater_generic chamber': {'temperature': 30.0},
+    };
+
+    MoonrakerClient curious() => MoonrakerClient(
+      connection,
+      PrintServerCredentials.none,
+      httpClient: noHttp,
+      webSocketConnector: server.connect,
+      klippyCheckInterval: const Duration(milliseconds: 20),
+    );
+
+    /// Klipper behind Moonraker: answers every request with [state].
+    void Function() answer(
+      FakeWebSocketConnection socket,
+      String Function() state,
+    ) {
+      final answered = <Object?>{};
+      final timer = Timer.periodic(const Duration(milliseconds: 2), (_) {
+        for (final message in [...socket.sentJson]) {
+          final {'id': id, 'method': method} = message! as Map<String, dynamic>;
+          if (!answered.add(id)) continue;
+          final now = state();
+          final connected = now != 'disconnected';
+          final result = switch (method) {
+            'server.info' => {
+              'klippy_connected': connected,
+              'klippy_state': now,
+            },
+            'printer.objects.list' when connected => {
+              'objects': now == 'ready'
+                  ? ['webhooks', 'print_stats', 'heater_generic chamber']
+                  : ['webhooks', 'configfile'],
+            },
+            'printer.objects.subscribe' when connected => {
+              'status': switch (now) {
+                'ready' => ready,
+                'error' => error,
+                _ => {
+                  'webhooks': {'state': now},
+                },
+              },
+            },
+            'server.connection.identify' => {'connection_id': 1},
+            _ => null,
+          };
+          socket.push({
+            'jsonrpc': '2.0',
+            'id': id,
+            if (result != null)
+              'result': result
+            else
+              'error': {'code': 503, 'message': 'Klippy Host not connected'},
+          });
+        }
+      });
+      addTearDown(timer.cancel);
+      return timer.cancel;
+    }
+
+    int asked(FakeWebSocketConnection socket) => socket.sentJson
+        .where((m) => (m! as Map)['method'] == 'server.info')
+        .length;
+
+    Future<void> restart(
+      FakeWebSocketConnection socket,
+      void Function(String state) set,
+      String end,
+    ) async {
+      set('disconnected');
+      socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_disconnected'});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      set('startup');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      set(end);
+    }
+
+    test('that ends in an error is reported without notification', () async {
+      var state = 'ready';
+      final connected = server.onConnection.first;
+      final statuses = StreamQueue(curious().watch());
+      final first = statuses.next;
+      final socket = await connected;
+      answer(socket, () => state);
+      expect((await first).state, PrinterState.idle);
+
+      // The second restart starts in the error of the first one.
+      for (var i = 0; i < 2; i++) {
+        final offline = statuses.next;
+        await restart(socket, (s) => state = s, 'error');
+        expect((await offline).state, PrinterState.offline);
+        final failed = await statuses.next;
+        expect(failed.state, PrinterState.error);
+        expect(failed.message, 'Unable to open config');
+      }
+
+      // Settled: nothing more to ask.
+      final before = asked(socket);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(asked(socket), before);
+
+      final offline = statuses.next;
+      await restart(socket, (s) => state = s, 'ready');
+      expect((await offline).state, PrinterState.offline);
+      final idle = await statuses.next;
+      expect(idle.state, PrinterState.idle);
+      expect(
+        idle.temperatures.map((t) => t.sensor),
+        contains('heater_generic chamber'),
+        reason: 'the objects are listed again',
+      );
+      await statuses.cancel(immediate: true);
+    });
+
+    test('is noticed when it was not connected at first', () async {
+      var state = 'disconnected';
+      final connected = server.onConnection.first;
+      final statuses = StreamQueue(curious().watchKlipper());
+      final first = statuses.next;
+      final socket = await connected;
+      answer(socket, () => state);
+      expect((await first).klippyState, 'disconnected');
+      state = 'error';
+      final failed = await statuses.next;
+      expect(failed.klippyState, 'error');
+      expect(failed.klippyMessage, 'Unable to open config');
+      await statuses.cancel(immediate: true);
+    });
+
+    test('is not waited for after the stream is cancelled', () async {
+      final connected = server.onConnection.first;
+      final statuses = StreamQueue(curious().watch());
+      final first = statuses.next;
+      final socket = await connected;
+      answer(socket, () => 'disconnected');
+      expect((await first).state, PrinterState.offline);
+      await statuses.cancel(immediate: true);
+      final before = asked(socket);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(asked(socket), before);
+    });
+
+    test('keeps the newest objects when lists overlap', () async {
+      final statuses = StreamQueue(curious().watch());
+      final socket = await _connect(server, statuses);
+      socket.push({
+        'jsonrpc': '2.0',
+        'error': {'code': 503, 'message': 'Klippy Host not connected'},
+        'id': _lastId(socket, 'printer.objects.subscribe'),
+      });
+      expect((await statuses.next).state, PrinterState.offline);
+      while (asked(socket) == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      socket.push({
+        'jsonrpc': '2.0',
+        'id': _lastId(socket, 'server.info'),
+        'result': {'klippy_connected': true, 'klippy_state': 'error'},
+      });
+      await pumpEventQueue();
+      final old = _lastId(socket, 'printer.objects.list');
+      socket.push({'jsonrpc': '2.0', 'method': 'notify_klippy_ready'});
+      await pumpEventQueue();
+      _answerList(socket, ['webhooks', 'heater_generic chamber']);
+      await pumpEventQueue();
+      final subscribed = _lastId(socket, 'printer.objects.subscribe');
+      socket.push({
+        'jsonrpc': '2.0',
+        'id': old,
+        'result': {
+          'objects': ['webhooks'],
+        },
+      });
+      await pumpEventQueue();
+      expect(_lastId(socket, 'printer.objects.subscribe'), subscribed);
+      await statuses.cancel(immediate: true);
+    });
+  });
+
   group('lost connection', () {
     test('is reported, then the status is read again', () async {
       final statuses = StreamQueue(client().watch());
