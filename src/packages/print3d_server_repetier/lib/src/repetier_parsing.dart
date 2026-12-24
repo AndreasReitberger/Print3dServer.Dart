@@ -530,24 +530,32 @@ abstract final class RepetierParsing {
     error: _text(json, 'error'),
   );
 
-  /// The answer of `response`.
-  static RepetierConsoleLog consoleLog(Object? json) {
+  /// The answer of `response`, without the lines up to the id [start]:
+  /// Repetier-Server 2.0 ignores the parameter and sends its whole buffer.
+  static RepetierConsoleLog consoleLog(Object? json, {int start = 0}) {
     final map = json! as Map<String, dynamic>;
     final lines = (map['lines'] as List<dynamic>? ?? const [])
         .cast<Map<String, dynamic>>();
     return RepetierConsoleLog(
       lines: [
         for (final line in lines)
-          RepetierConsoleLine(
-            id: (line['id'] as num).toInt(),
-            text: line['text'] as String? ?? '',
-            type: (line['type'] as num?)?.toInt() ?? 0,
-            time: _text(line, 'time'),
-          ),
+          if ((line['id'] as num).toInt() case final id when id > start)
+            RepetierConsoleLine(
+              id: id,
+              text: line['text'] as String? ?? '',
+              type: (line['type'] as num?)?.toInt() ?? 0,
+              time: _consoleTime(_text(line, 'time')),
+            ),
       ],
       lastId: (map['lastid'] as num?)?.toInt() ?? 0,
     );
   }
+
+  static final _timeOfDay = RegExp(r'\d{1,2}:\d{2}:\d{2}');
+
+  /// The time of day in `19:55:50` (1.4) or `Recv:19:55:50.168` (2.0).
+  static String? _consoleTime(String? value) =>
+      value == null ? null : _timeOfDay.firstMatch(value)?.group(0) ?? value;
 
   static Duration _seconds(num value) =>
       Duration(milliseconds: (value * 1000).round());

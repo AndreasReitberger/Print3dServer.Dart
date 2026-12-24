@@ -161,8 +161,9 @@ final class RepetierConsoleLine {
   /// Text of the line.
   final String text;
 
-  /// Raw type of the server (1 command sent, 2 answer of the printer;
-  /// other values mark info and error lines).
+  /// Raw type of the server: 1 command sent, 2 acknowledgement or
+  /// temperatures, 4 other answer or message; further values mark received,
+  /// system, warning and error lines.
   final int type;
 
   /// Time of day as reported by the server, for example `19:55:50`.

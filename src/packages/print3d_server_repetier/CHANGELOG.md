@@ -1,3 +1,9 @@
+## 0.0.18
+
+- `consoleLog()` works with Repetier-Server 2.0: it always sends `filter`
+  (default 15, all lines), leaves out lines up to `start`, which 2.0 ignores,
+  and reads the time of day from values like `Recv:13:05:30.168`.
+
 ## 0.0.17
 
 - `quickCommands()`: the G-code commands configured for a printer in the
